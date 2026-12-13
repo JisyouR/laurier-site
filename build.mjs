@@ -322,6 +322,23 @@ const CARD_CSS = `
 .cp-rel a { color: #1e293b; text-decoration: none; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cp-rel small { display: block; color: #64748b; font-size: 11px; }
 .cp-rel b { color: #dc2626; white-space: nowrap; }
+.cp-cta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; min-height: 52px; padding: 9px 16px; border-radius: 12px; background: #1e293b; color: #fff; text-decoration: none; font-size: 14px; font-weight: bold; line-height: 1.35; }
+.cp-cta small { display: block; font-size: 11px; font-weight: normal; color: #cbd5e1; margin-top: 2px; }
+.cp-cta > span:last-child { font-size: 22px; }
+.cp-same { margin-top: 18px; }
+.cp-same-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cp-same-h h2 { font-size: 16px; margin: 0; }
+.cp-same-h a { font-size: 12px; font-weight: bold; color: #2563eb; text-decoration: none; white-space: nowrap; }
+.cp-strip { display: flex; gap: 8px; overflow-x: auto; margin: 8px -16px 0; padding: 2px 16px 8px; scrollbar-width: thin; }
+.cp-strip a { flex: 0 0 112px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; color: #1e293b; text-decoration: none; display: flex; flex-direction: column; }
+.cp-strip .im { aspect-ratio: 5 / 7; background: #f1f5f9; }
+.cp-strip .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cp-strip .n { padding: 6px 7px 0; font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-strip b { padding: 2px 7px 8px; font-size: 13px; color: #dc2626; }
+.cp-strip a.all { justify-content: center; align-items: center; text-align: center; gap: 6px; padding: 10px; background: #1e293b; color: #fff; border-color: #1e293b; }
+.cp-strip a.all span { font-size: 11px; color: #cbd5e1; line-height: 1.4; }
+.cp-strip a.all b { color: #fff; padding: 0; font-size: 13px; }
+@media (min-width: 720px) { .cp-strip { margin: 8px 0 0; padding: 2px 0 8px; } }
 .cp-note ul { padding-left: 1.2em; font-size: 12px; line-height: 1.7; color: #475569; }
 .cp-btns { display: grid; gap: 8px; margin-top: 16px; }
 .cp-btns a { display: block; text-align: center; padding: 11px; border-radius: 10px; font-size: 14px; font-weight: bold; text-decoration: none; background: #1e293b; color: #fff; }
@@ -385,11 +402,10 @@ function cardPage(s, shops, c, updated, cssPath) {
   }
   const desc = `${nameR}（${c.model}）の買取価格は${priceStr}（${jdate(updated)}時点）。${t.name}のカードです。秋葉原のトレカ専門店 ${shop}で買取中。買取価格の推移グラフも掲載しています。`;
   const chart = H && days ? historySvg(H, days, c.price) : '';
-  // 他の店舗の同じカード
-  const others = shops.filter(o => o !== s && o.game === s.game).map(o => ({ o, oc: o.byKey.get(c.slug) || o.byMRN.get([c.model, c.rarity, c.name].map(v => String(v ?? '').trim()).join('|')) })).filter(x => x.oc);
   // 同じタイトルの高額カード
-  const rel = (s.data.cards[t.name] || []).filter(x => x !== c && x.slug !== c.slug && typeof x.price === 'number')
-    .sort((a, b) => b.price - a.price).slice(0, 10);
+  const sameAll = s.data.cards[t.name] || [];
+  const rel = sameAll.filter(x => x !== c && x.slug !== c.slug)
+    .sort((a, b) => (typeof b.price === 'number' ? b.price : -1) - (typeof a.price === 'number' ? a.price : -1)).slice(0, 20);
   const head = cardHead(tpl, { title, desc, url, image: c.imageUrl ? small(c.imageUrl, 600) : '', cssPath,
     ld: crumbsLd([['TOP', '/'], [page, base], [t.name + ' 買取表', tUrl], [nameR, url]]) });
   const header = tpl.match(/<header class="g-head">[\s\S]*?<\/header>/)[0];
@@ -409,8 +425,13 @@ ${header}
       <div class="cp-price"><span>${esc(shop)} の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
       ${badge}
       <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>
+      <a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表を見る<small>全${sameAll.length}種のカードを掲載</small></span><span aria-hidden="true">›</span></a>
     </div>
   </div>
+  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>
+    <div class="cp-strip">${rel.map(x => `<a href="${cardUrl(s, x)}"><span class="im">${x.imageUrl ? `<img src="${esc(small(x.imageUrl, 200))}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : ''}</span>` +
+      `<span class="n">${esc(x.name)}${x.rarity ? '（' + esc(x.rarity) + '）' : ''}</span><b>${esc(fmtPrice(x.price) || '要問い合わせ')}</b></a>`).join('')}` +
+      `<a class="all" href="${tUrl}"><span>${esc(t.name)}</span><b>全${sameAll.length}種を見る ›</b></a></div></section>` : ''}
   <section class="cp-sec"><h2>カード情報</h2><table class="cp-tbl">
     <tr><th>カード名</th><td>${esc(c.name)}</td></tr>
     ${c.rarity ? `<tr><th>レアリティ</th><td>${esc(c.rarity)}</td></tr>` : ''}
@@ -420,10 +441,6 @@ ${header}
     <tr><th>買取価格</th><td><b id="cpPrice2">${esc(priceStr)}</b></td></tr>
   </table></section>
   <section class="cp-sec cp-chart"><h2>買取価格の推移</h2>${chart || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>
-  ${others.length ? `<section class="cp-sec"><h2>他の店舗の買取価格</h2>${others.map(({ o, oc }) =>
-    `<a class="cp-other" href="${cardUrl(o, oc)}"><span>${esc(o.shop)}</span><b>${esc(fmtPrice(oc.price) || '要問い合わせ')} ›</b></a>`).join('')}</section>` : ''}
-  ${rel.length ? `<section class="cp-sec"><h2>${esc(t.name)}の高額買取カード</h2><ol class="cp-rel">${rel.map(x =>
-    `<li>${x.imageUrl ? `<img src="${esc(small(x.imageUrl, 80))}" alt="" loading="lazy" decoding="async">` : ''}<a href="${cardUrl(s, x)}">${esc(x.name)}${x.rarity ? '（' + esc(x.rarity) + '）' : ''}<small>${esc(x.model)}</small></a><b>${esc(fmtPrice(x.price))}</b></li>`).join('')}</ol></section>` : ''}
   <section class="cp-sec cp-note"><h2>買取について</h2><ul>${notice}</ul></section>
   <div class="cp-btns">
     <a href="${tUrl}">${esc(t.name)}の買取表を見る</a>
