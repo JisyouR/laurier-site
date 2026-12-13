@@ -547,21 +547,22 @@ function buildHome(shops, souba) {
   const priced = s => s ? s.list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price) : [];
   let out = '';
 
-  // 1) 今週の値上がりカード（相場まとめの最新の週から。ユニアリ6枚・ポケカ4枚）
-  const ups = [];
+  // 1) 今週の値上がりカード（相場まとめの最新の週から）：ユニオンアリーナ／ポケカのタブ
   const lat = (souba && souba.latest) || {};
-  [['ua', nigoUa, 6], ['pokeca', honPk, 4]].forEach(([k, defShop, max]) => {
-    ((lat[k] && lat[k].up) || []).slice(0, max).forEach(x => {
+  const upRow = (k, defShop, id, hidden) => {
+    const items = ((lat[k] && lat[k].up) || []).slice(0, 10).map(x => {
       const s = shops.find(o => o.base === x.bs) || defShop;
-      if (!s) return;
+      if (!s) return '';
       const c = s.byMRN.get([x.m, x.r, x.n].map(v => String(v ?? '').trim()).join('|'));
-      ups.push({ x, s, url: c ? cardUrl(s, c) : s.base });
-    });
-  });
-  if (ups.length) {
+      return `<a class="hs-up" href="${c ? cardUrl(s, c) : s.base}"><span class="im">${x.img ? `<img src="${esc(small(x.img, 280))}" alt="${esc(x.n)}" loading="lazy" decoding="async">` : ''}<span class="d">▲ +${yen(x.d)}</span></span>` +
+        `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span>${shopTag(s)}</span></a>`;
+    }).join('');
+    return `<div class="hs-row" id="${id}"${hidden ? ' hidden' : ''}>${items || '<p class="hs-note">今週は値上がりしたカードがありませんでした。</p>'}</div>`;
+  };
+  if ((lat.ua && lat.ua.up && lat.ua.up.length) || (lat.pokeca && lat.pokeca.up && lat.pokeca.up.length)) {
     out += `<section class="hs" aria-labelledby="hs-up"><div class="hs-h"><h2 id="hs-up">今週の値上がりカード</h2><a href="/souba/">相場まとめ ›</a></div>` +
-      `<div class="hs-row">${ups.map(({ x, s, url }) => `<a class="hs-up" href="${url}"><span class="im">${x.img ? `<img src="${esc(small(x.img, 280))}" alt="${esc(x.n)}" loading="lazy" decoding="async">` : ''}<span class="d">▲ +${yen(x.d)}</span></span>` +
-        `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span>${shopTag(s)}</span></a>`).join('')}</div></section>`;
+      `<div class="hs-tabs" role="group" aria-label="種類"><button type="button" data-tab="hsUpUa" aria-pressed="true">ユニオンアリーナ</button><button type="button" data-tab="hsUpPk" aria-pressed="false">ポケカ</button></div>` +
+      upRow('ua', nigoUa, 'hsUpUa', false) + upRow('pokeca', honPk, 'hsUpPk', true) + `</section>`;
   }
 
   // 2) 高額買取ランキング：ユニオンアリーナ（2号店）／ポケカ（本店）
