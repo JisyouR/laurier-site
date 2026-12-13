@@ -291,10 +291,17 @@ function writeSharedCss(s) {
 const CARD_CSS = `
 /* ===== カード個別ページ ===== */
 .cp { padding: 4px 16px 24px; }
-.cp-top { display: flex; gap: 16px; align-items: flex-start; }
-.cp-img { flex: 0 0 38%; max-width: 220px; aspect-ratio: 5 / 7; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+.cp-top { display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-areas: "img info" "img buy"; grid-template-rows: auto 1fr; column-gap: 16px; align-items: start; align-content: start; }
+.cp-img { grid-area: img; aspect-ratio: 5 / 7; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+.cp-info { grid-area: info; }
+.cp-buy { grid-area: buy; min-width: 0; }
+@media (max-width: 560px) {
+  .cp-top { grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: "img info" "buy buy"; grid-template-rows: auto auto; column-gap: 12px; row-gap: 4px; }
+  .cp h1 { font-size: 17px; }
+  .cp-price { margin-top: 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .cp-price b { font-size: 26px; }
+}
 .cp-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cp-info { flex: 1; min-width: 0; }
 .cp-cat { font-size: 12px; } .cp-cat a { color: #2563eb; text-decoration: none; }
 .cp h1 { font-size: 19px; line-height: 1.4; margin: 4px 0 2px; overflow-wrap: anywhere; }
 .cp-model { font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
@@ -422,6 +429,8 @@ ${header}
       <p class="cp-cat"><a href="${tUrl}">${esc(t.name)}</a></p>
       <h1>${esc(nameR)} 買取価格</h1>
       <p class="cp-model">${esc(c.model)}</p>
+    </div>
+    <div class="cp-buy">
       <div class="cp-price"><span>${esc(shop)} の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
       ${badge}
       <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>
