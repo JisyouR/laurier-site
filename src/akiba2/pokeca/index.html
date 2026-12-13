@@ -998,6 +998,7 @@
     if (!a || a.target === '_blank') return;
     const u = new URL(a.href, location.href);
     if (u.origin !== location.origin || u.pathname.indexOf(BASE) !== 0) return;
+    if (/^c\//.test(u.pathname.slice(BASE.length))) return; // カード個別ページは普通に移動する
     e.preventDefault();
     nav(u.pathname + u.search + u.hash);
   });
