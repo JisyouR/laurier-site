@@ -177,6 +177,7 @@ async function main() {
     nCards += r.cards; nTitles += r.titles;
   }
   const nArts = await buildSouba(shops, soubaList, sitemap);
+  buildHome(shops, soubaList);
   build404(shops[2]);
 
   // sitemap.xml
@@ -531,6 +532,64 @@ async function buildSouba(shops, list, sitemap) {
     n++;
   }
   return n;
+}
+
+// ---------- サイトのトップページ：値上がりカード・高額買取ランキング・人気の作品 ----------
+// 店舗どうしの価格は並べない（1枚に出すのは1店舗だけ）
+function buildHome(shops, souba) {
+  const p = path.join(OUT, 'index.html');
+  let h = read(p);
+  if (!h.includes('<div id="homeSeo"></div>')) { console.warn('  トップページに homeSeo がありません'); return; }
+  const by = dir => shops.find(s => s.dir === dir);
+  const nigoUa = by('akiba2/ua/'), honUa = by('honten/ua/'), honPk = by('honten/');
+  const shopTag = s => `<span class="hs-shop ${s.store === '本店' ? 'h' : 'n'}">${s.store}</span>`;
+  const nameR = c => esc(c.name) + (c.rarity ? '（' + esc(c.rarity) + '）' : '');
+  const priced = s => s ? s.list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price) : [];
+  let out = '';
+
+  // 1) 今週の値上がりカード（相場まとめの最新の週から。ユニアリ6枚・ポケカ4枚）
+  const ups = [];
+  const lat = (souba && souba.latest) || {};
+  [['ua', nigoUa, 6], ['pokeca', honPk, 4]].forEach(([k, defShop, max]) => {
+    ((lat[k] && lat[k].up) || []).slice(0, max).forEach(x => {
+      const s = shops.find(o => o.base === x.bs) || defShop;
+      if (!s) return;
+      const c = s.byMRN.get([x.m, x.r, x.n].map(v => String(v ?? '').trim()).join('|'));
+      ups.push({ x, s, url: c ? cardUrl(s, c) : s.base });
+    });
+  });
+  if (ups.length) {
+    out += `<section class="hs" aria-labelledby="hs-up"><div class="hs-h"><h2 id="hs-up">今週の値上がりカード</h2><a href="/souba/">相場まとめ ›</a></div>` +
+      `<div class="hs-row">${ups.map(({ x, s, url }) => `<a class="hs-up" href="${url}"><span class="im">${x.img ? `<img src="${esc(small(x.img, 280))}" alt="${esc(x.n)}" loading="lazy" decoding="async">` : ''}<span class="d">▲ +${yen(x.d)}</span></span>` +
+        `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span>${shopTag(s)}</span></a>`).join('')}</div></section>`;
+  }
+
+  // 2) 高額買取ランキング：ユニオンアリーナ（2号店）／ポケカ（本店）
+  const rank = (s, id, hidden) => {
+    const list = priced(s).slice(0, 5);
+    return `<ol class="hs-rank" id="${id}"${hidden ? ' hidden' : ''}>${list.map((c, i) => `<li><span class="no">${i + 1}</span>` +
+      `${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<img alt="">'}` +
+      `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span><span class="m">${esc(c.title.name)}｜${esc(c.model)}</span>${shopTag(s)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol>`;
+  };
+  if (nigoUa || honPk) {
+    out += `<section class="hs" aria-labelledby="hs-rank"><div class="hs-h"><h2 id="hs-rank">高額買取ランキング</h2></div><div class="hs-box">` +
+      `<div class="hs-tabs" role="group" aria-label="種類"><button type="button" data-tab="hsRankUa" aria-pressed="true">ユニオンアリーナ</button><button type="button" data-tab="hsRankPk" aria-pressed="false">ポケカ</button></div>` +
+      `<p class="hs-note">買取価格の上位5枚（${jdate(TODAY)} 更新）</p>` + rank(nigoUa, 'hsRankUa', false) + rank(honPk, 'hsRankPk', true) + `</div></section>`;
+  }
+
+  // 3) 人気の作品から探す（店舗タブ。カードの種類が多い順）
+  const works = list => list.slice(0, 6).map(({ s, t, n }) => `<a href="${titleUrl(s, t)}"><span class="n">${esc(t.name)}</span><span class="c">${n}種のカードを買取中</span></a>`).join('');
+  const top = (...ss) => ss.filter(Boolean).flatMap(s => s.data.titles.filter(t => t.urlSafe).map(t => ({ s, t, n: (s.data.cards[t.name] || []).length })))
+    .filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+  const wN = top(nigoUa), wH = top(honPk, honUa);
+  if (wN.length || wH.length) {
+    out += `<section class="hs" aria-labelledby="hs-works"><div class="hs-h"><h2 id="hs-works">人気の作品から探す</h2></div>` +
+      `<div class="hs-tabs st" role="group" aria-label="店舗"><button type="button" data-tab="hsWorksN" aria-pressed="true">2号店（ユニアリ）</button><button type="button" data-tab="hsWorksH" aria-pressed="false">本店（ユニアリ・ポケカ）</button></div>` +
+      `<div class="hs-works" id="hsWorksN">${works(wN)}</div><div class="hs-works" id="hsWorksH" hidden>${works(wH)}</div></section>`;
+  }
+
+  h = h.replace('<div id="homeSeo"></div>', `<div id="homeSeo">${out}</div>`);
+  write(p, h);
 }
 
 // ---------- 404 ページ ----------

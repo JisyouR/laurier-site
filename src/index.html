@@ -156,6 +156,49 @@
   .g-fbtns svg { width: 13px; height: 13px; fill: currentColor; }
   .g-copy { display: block; margin-top: 20px; padding-top: 14px; border-top: 1px solid #2f2a44; font-size: 11px; color: #6f6a85; text-align: center; }
   @media (min-width: 720px) { .g-cols { grid-template-columns: 1fr 1fr; max-width: 640px; } }
+
+  /* ===== 値上がりカード・高額買取ランキング・人気の作品（build.mjs が書き込む） ===== */
+  .hs { margin: 28px 16px 0; }
+  .hs [hidden] { display: none !important; }
+  .hs-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .hs-h h2 { font-size: 17px; }
+  .hs-h a { font-size: 12px; font-weight: 800; color: #6d4aa6; white-space: nowrap; }
+  .hs-note { margin-top: 4px; font-size: 11.5px; color: var(--sub); }
+  .hs-shop { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; color: #fff; line-height: 1.5; }
+  .hs-shop.h { background: var(--honten); } .hs-shop.n { background: var(--nigo); }
+  .hs-row { display: flex; gap: 10px; overflow-x: auto; margin: 10px -16px 0; padding: 2px 16px 8px; scrollbar-width: none; }
+  .hs-row::-webkit-scrollbar { display: none; }
+  .hs-up { flex: 0 0 132px; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(30,27,46,.06); display: flex; flex-direction: column; }
+  .hs-up .im { position: relative; aspect-ratio: 5 / 7; background: #ede9fe; }
+  .hs-up .im img { width: 100%; height: 100%; object-fit: cover; }
+  .hs-up .d { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; }
+  .hs-up .tx { padding: 7px 8px 9px; display: flex; flex-direction: column; gap: 2px; }
+  .hs-up .t { font-size: 10px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hs-up .n { font-size: 12px; font-weight: 800; line-height: 1.35; }
+  .hs-up .p { font-size: 15px; font-weight: 900; color: #dc2626; }
+  .hs-up .hs-shop { align-self: flex-start; margin-top: 3px; }
+  .hs-box { margin-top: 10px; background: #fff; border-radius: 16px; padding: 12px 14px 6px; box-shadow: 0 2px 8px rgba(30,27,46,.06); }
+  .hs-tabs { display: flex; gap: 6px; margin-top: 10px; }
+  .hs-tabs button { flex: 1; min-height: 40px; border-radius: 10px; border: 1.5px solid var(--ink); background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .hs-tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .hs-tabs.st button:first-child { border-color: var(--nigo); color: var(--nigo); } .hs-tabs.st button:first-child[aria-pressed="true"] { background: var(--nigo); color: #fff; }
+  .hs-tabs.st button:last-child { border-color: var(--honten); color: var(--honten); } .hs-tabs.st button:last-child[aria-pressed="true"] { background: var(--honten); color: #fff; }
+  .hs-rank { list-style: none; }
+  .hs-rank li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #f1f0f6; }
+  .hs-rank li:first-child { border-top: 0; }
+  .hs-rank .no { flex: 0 0 26px; height: 26px; border-radius: 8px; background: #6b6780; color: #fff; font-size: 13px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+  .hs-rank li:nth-child(1) .no { background: #c99a1a; } .hs-rank li:nth-child(2) .no { background: #8f98a8; } .hs-rank li:nth-child(3) .no { background: #b5713a; }
+  .hs-rank img { flex: 0 0 40px; width: 40px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; background: #ede9fe; }
+  .hs-rank a { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .hs-rank .n { font-size: 13px; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
+  .hs-rank .m { font-size: 10.5px; color: var(--sub); overflow-wrap: anywhere; }
+  .hs-rank .hs-shop { align-self: flex-start; }
+  .hs-rank b { font-size: 15px; color: #dc2626; white-space: nowrap; }
+  .hs-works { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .hs-works a { background: #fff; border-radius: 12px; padding: 11px 12px; min-height: 58px; display: flex; flex-direction: column; justify-content: center; gap: 2px; box-shadow: 0 2px 8px rgba(30,27,46,.06); }
+  .hs-works .n { font-size: 13px; font-weight: 800; line-height: 1.35; }
+  .hs-works .c { font-size: 11px; color: var(--sub); }
+  @media (min-width: 720px) { .hs-works { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "ローリエ本舗", "url": "https://laurier-shop.com/"}, {"@type": "Store", "name": "ローリエ本舗 AKIHABARA 本店", "url": "https://laurier-shop.com/honten/", "image": "https://laurier-shop.com/img/ogp.jpg", "address": {"@type": "PostalAddress", "postalCode": "101-0021", "addressRegion": "東京都", "addressLocality": "千代田区", "streetAddress": "外神田3-16-13 AKIHABARA KADAN 7F", "addressCountry": "JP"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "13:00", "closes": "20:00"}], "hasMap": "https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97AKIHABARA%20%E5%A4%96%E7%A5%9E%E7%94%B03-16-13", "sameAs": ["https://x.com/laurier_akiba"]}, {"@type": "Store", "name": "ローリエ本舗 AKIHABARA 2号店", "url": "https://laurier-shop.com/akiba2/ua/", "image": "https://laurier-shop.com/img/ogp.jpg", "address": {"@type": "PostalAddress", "postalCode": "101-0021", "addressRegion": "東京都", "addressLocality": "千代田区", "streetAddress": "外神田4-9-2 千住ビル 6F", "addressCountry": "JP"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "13:00", "closes": "20:00"}], "hasMap": "https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97%20AKIHABARA2%E5%8F%B7%E5%BA%97", "sameAs": ["https://x.com/laurier_akiba2"]}]}</script>
 <script src="https://analytics.ahrefs.com/analytics.js" data-key="3opGN7K0yjBr6BOqSZqexA" async></script>
@@ -246,6 +289,9 @@
 
 </div>
 
+<!-- ===== 値上がりカード・高額買取ランキング・人気の作品（build.mjs が毎日書き込む） ===== -->
+<div id="homeSeo"></div>
+
 <section class="pop rep" id="rep" hidden>
   <h2>今週の相場まとめ<a href="/souba/">すべて見る ›</a></h2>
   <div id="repList"></div>
@@ -333,6 +379,18 @@
       document.getElementById('rep').hidden = false;
     }).catch(() => {});
   })();
+</script>
+<script>
+  // 高額買取ランキング・人気の作品のタブ切り替え
+  document.querySelectorAll('.hs-tabs').forEach(g => g.addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]');
+    if (!b) return;
+    g.querySelectorAll('button[data-tab]').forEach(x => {
+      const on = x === b;
+      x.setAttribute('aria-pressed', String(on));
+      document.getElementById(x.dataset.tab).hidden = !on;
+    });
+  }));
 </script>
 <script>trackView('全店TOP', '');
   // 買取表ボタンのクリック数
