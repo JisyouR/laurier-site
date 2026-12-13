@@ -1,0 +1,16 @@
+# 買取表のタイトル・価格変動ページ（中身は各買取表のページが表示する）
+/akiba2/ua/t/*          /akiba2/ua/index.html      200
+/akiba2/ua/changes      /akiba2/ua/index.html      200
+/akiba2/ua/changes/     /akiba2/ua/index.html      200
+/akiba2/pokeca/t/*      /akiba2/pokeca/index.html  200
+/akiba2/pokeca/changes  /akiba2/pokeca/index.html  200
+/akiba2/pokeca/changes/ /akiba2/pokeca/index.html  200
+/honten/t/*             /honten/index.html         200
+/honten/changes         /honten/index.html         200
+/honten/changes/        /honten/index.html         200
+# 相場まとめの記事（中身は /souba/ のページが表示する）
+/souba/ua/*      /souba/index.html  200
+/souba/pokeca/*  /souba/index.html  200
+/honten/ua/t/*          /honten/ua/index.html      200
+/honten/ua/changes      /honten/ua/index.html      200
+/honten/ua/changes/     /honten/ua/index.html      200

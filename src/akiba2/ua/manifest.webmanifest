@@ -1,0 +1,31 @@
+{
+  "name": "ユニオンアリーナ買取表｜ローリエ本舗 AKIHABARA 2号店",
+  "short_name": "UA買取表",
+  "description": "ローリエ本舗 AKIHABARA 2号店のユニオンアリーナ買取表",
+  "start_url": "/akiba2/ua/",
+  "scope": "/akiba2/ua/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

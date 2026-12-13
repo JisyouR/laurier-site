@@ -1,0 +1,7 @@
+# Netlify の設定（GitHub と連携したとき、この内容でビルドされる）
+[build]
+  command = "node build.mjs"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "20"
