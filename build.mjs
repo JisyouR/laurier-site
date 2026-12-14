@@ -723,6 +723,7 @@ function buildHome(shops, souba) {
 
 // ---------- 作品別 当たり・高額カードランキング（2号店ユニアリ） ----------
 // /akiba2/ua/rank/ … 作品の一覧　/akiba2/ua/rank/{作品ID}/ … 作品ごとのランキング
+const OG_RANK = ORIGIN + '/assets/og-rank.jpg';   // 共有したときの画像（1200×630）
 const RANK_MIN = 3;   // 価格の付いたカードがこれ未満の作品はページを作らない（中身が薄いため）
 const isAP = r => /^AP/.test(String(r || ''));
 const byPrice = (a, b) => (b.price - a.price) || String(a.model).localeCompare(String(b.model));
@@ -904,7 +905,7 @@ function buildRank(s, cssPath, sitemap) {
 <section class="rk-sec" id="rk2"><h2>レアリティ別の買取価格・カードリスト</h2>${tbl}${lists}</section>
 <section class="rk-sec" id="rk3"><h2>よくある質問</h2><dl class="rk-box rk-faq">${faq.map(([q, a]) => `<dt>Q. ${esc(q)}</dt><dd>A. ${esc(a)}</dd>`).join('')}</dl></section>
 <section class="rk-sec" id="rk4"><h2>ほかの作品のランキング</h2><div class="rk-chips">${others.map(o => `<a href="${o.u}">${esc(o.n)}</a>`).join('')}<a class="all" href="${base}rank/">すべての作品 ›</a></div></section>`;
-    write(path.join(OUT, url, 'index.html'), rankShell(s, cssPath, { title, desc, url, image: t.img || (best && best.imageUrl ? small(best.imageUrl, 600) : ''), ld, crumbs, body, script: TAB_JS }));
+    write(path.join(OUT, url, 'index.html'), rankShell(s, cssPath, { title, desc, url, image: OG_RANK, ld, crumbs, body, script: TAB_JS }));
     sitemap.push([url, TODAY, 'daily', '0.7']);
   });
   // ---- 一覧 ----
@@ -930,7 +931,7 @@ function buildRank(s, cssPath, sitemap) {
   write(path.join(OUT, url, 'index.html'), rankShell(s, cssPath, {
     title: `【ユニアリ】当たり・高額カードランキング 作品別まとめ【${upd}更新】｜${shop}`,
     desc: `ユニアリ（ユニオンアリーナ）の当たり・高額カードランキングを${info.length}作品ぶん掲載。作品ごとの1位のカード、レアリティ別の買取価格、カードリストが分かります。${shop}の買取価格を毎日更新。`,
-    url, ld: [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'ItemList', name: 'ユニアリ 作品別 当たりランキング',
+    url, image: OG_RANK, ld: [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'ItemList', name: 'ユニアリ 作品別 当たりランキング',
       itemListElement: items.slice(0, 50).map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.t.name, url: ORIGIN + x.url })) }],
     crumbs, body, script: js }));
   sitemap.push([url, TODAY, 'daily', '0.8']);
