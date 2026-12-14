@@ -446,6 +446,8 @@ const CARD_CSS_BASE = `
 .cp-tbl a { color: #2563eb; text-decoration: none; }
 .cp-chart svg { width: 100%; height: auto; display: block; }
 .cp-chart p { font-size: 12.5px; color: #475569; margin-top: 6px; line-height: 1.6; }
+.cp-chart-top { margin-top: 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; }
+.cp-chart-top h2 { font-size: 14px; margin: 0 0 6px; }
 .cp-other { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: inherit; text-decoration: none; }
 .cp-other b { color: #dc2626; white-space: nowrap; }
 .cp-rel { list-style: none; }
@@ -579,6 +581,7 @@ ${header}
       : `<div class="cp-price" id="cpBox"><span id="cpLabel">${esc(shop)} の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
       ${badge}
       <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>`}
+      ${chart || !c.catalog ? `<section class="cp-chart cp-chart-top" aria-labelledby="cpChartH"><h2 id="cpChartH">買取価格の推移</h2>${chart || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>` : ''}
       <a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表を見る<small>全${sameAll.length}種のカードを掲載</small></span><span aria-hidden="true">›</span></a>
     </div>
   </div>
@@ -596,7 +599,6 @@ ${header}
     <tr><th>買取店舗</th><td>${esc(shop)}</td></tr>
     <tr><th>買取価格</th><td><b id="cpPrice2">${c.catalog ? '掲載なし（店頭で査定）' : R ? '掲載なし（最終 ' + esc(lastStr || '—') + '・' + jdate(c.lastDate) + '時点）' : esc(priceStr)}</b></td></tr>
   </table></section>
-  <section class="cp-sec cp-chart"><h2>買取価格の推移</h2>${chart || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>
   <section class="cp-sec cp-note"><h2>買取について</h2><ul>${notice}</ul></section>
   <div class="cp-btns">
     <a href="${tUrl}">${esc(t.name)}の買取表を見る</a>
