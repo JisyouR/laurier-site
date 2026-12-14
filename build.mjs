@@ -262,6 +262,7 @@ async function main() {
   buildHome(shops, soubaList);
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
+  buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
 
   // sitemap.xml
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -731,7 +732,7 @@ function buildHome(shops, souba) {
   const shopTag = s => `<span class="hs-shop ${s.store === '本店' ? 'h' : 'n'}">${s.store}</span>`;
   const nameR = c => esc(c.name) + (c.rarity ? '（' + esc(c.rarity) + '）' : '');
   const priced = s => s ? s.list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price) : [];
-  let out = '';
+  let out = `<a class="hs-kt" href="/kaitori/"><span><small>はじめての方へ</small><b>買取の流れ・必要なもの</b></span><em>本人確認書類・未成年の方・お支払い ›</em></a>`;
 
   // 1) 今週の値上がりカード（相場まとめの最新の週から）：ユニオンアリーナ／ポケカのタブ
   const lat = (souba && souba.latest) || {};
@@ -1225,6 +1226,51 @@ ${ctaTop}`;
     sitemap.push([g.url, TODAY, 'daily', '0.6']);
   }
   return groups.length;
+}
+
+// ---------- 買取の流れ・よくある質問 /kaitori/（本文は tools/kaitori-body.html） ----------
+const KAITORI_FAQ = [
+  ['どんな本人確認書類が使えますか？', '運転免許証・健康保険資格確認書・マイナンバーカード・在留カード・特別永住者証明書がご利用になれます。マイナンバー通知カード・健康保険証・有効期限切れのものはご利用になれません。'],
+  ['買取表に載っていないカードも売れますか？', 'はい、店頭で査定します。買取価格はカードの状態・在庫状況・相場により変わる場合があります。'],
+  ['未成年・高校生でも買取できますか？', '18歳未満の方、および18歳以上でも高校に在学中の方は、保護者の同意書が必要です。買取の際に保護者の方へお電話で確認し、確認が取れない場合は買取をお断りします。小学生以下の方は、保護者の方の同伴が必要です。'],
+  ['予約は必要ですか？', '予約は不要です。大量にお持ち込みの場合は、事前に各店舗のXのDMでご連絡いただくとスムーズです。'],
+  ['ユニアリとポケカ、どちらの店舗でも売れますか？', 'はい、本店・2号店のどちらの店舗でも査定します。'],
+  ['買取代金の受け取り方は？', '基本は現金でのお支払いです。買取金額が高額の場合は、お振込でのお支払いとなります（金額の基準は店舗や日によって異なります）。お振込の場合は、買取完了日を0日目として4営業日以内にお振込します。'],
+  ['定休日・営業時間は？', '本店・2号店とも13:00〜20:00、毎週水曜日が定休日です。'],
+];
+function buildKaitori(s, sitemap) {
+  const url = '/kaitori/';
+  const crumbs = [['TOP', '/'], ['買取の流れ', url]];
+  let body = read(path.join('tools', 'kaitori-body.html'));
+  const faq = `<div style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 4px 16px rgba(80,50,160,.08)">${KAITORI_FAQ.map(([q, a], i) =>
+    `<details class="kt-q"${i === 0 ? ' open' : ''}><summary><b><span style="color:#6d4fc2">Q.</span> ${esc(q)}</b><i aria-hidden="true"></i></summary><p><b style="color:#6d4fc2">A.</b> ${esc(a)}</p></details>`).join('')}</div>`;
+  body = body.replace('<!--FAQ-->', faq);
+  body = `<style>
+.rk.kt { padding: 0 0 90px; max-width: 520px; }
+.kt-q { border-top: 1px solid #efeaf9; } .kt-q:first-child { border-top: 0; }
+.kt-q summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; }
+.kt-q summary::-webkit-details-marker { display: none; }
+.kt-q summary i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f3effc; position: relative; }
+.kt-q summary i::before, .kt-q summary i::after { content: ""; position: absolute; left: 7px; top: 11px; width: 10px; height: 2px; background: #6d4fc2; }
+.kt-q summary i::after { transform: rotate(90deg); } .kt-q[open] summary i::after { display: none; }
+.kt-q p { margin: 0 16px 14px; font-size: 12.5px; line-height: 1.8; color: #5b5675; background: #faf8ff; border-radius: 10px; padding: 10px 12px; }
+.kt-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.96); border-top: 1px solid #ece7f7; box-shadow: 0 -4px 16px rgba(80,50,160,.08); }
+.kt-bar a { flex: 1; text-align: center; color: #fff; border-radius: 12px; padding: 12px 0; font-size: 13px; font-weight: 900; text-decoration: none; }
+@media (min-width: 720px) { .kt-bar { left: 50%; right: auto; transform: translateX(-50%); width: 520px; border-radius: 16px 16px 0 0; } }
+</style>
+<div style="background:#f4f1fb;color:#1f1d2e;display:flex;flex-direction:column;padding-top:4px">
+${body}
+</div>
+<nav class="kt-bar" aria-label="買取表"><a href="/akiba2/ua/" style="background:linear-gradient(90deg,#2f63b8,#4a82d0)">ユニアリ買取表</a><a href="/honten/" style="background:linear-gradient(90deg,#6d4fc2,#8b6fe0)">ポケカ買取表</a></nav>`;
+  const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: KAITORI_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
+  let html = rankShell(s, writeSharedCss(s), {
+    title: '買取の流れ・必要なもの｜秋葉原でカードを売るならローリエ本舗（ユニアリ・ポケカ買取）',
+    desc: '秋葉原でカード（ユニアリ・ポケカ・PSA10）を売るならローリエ本舗。買取はかんたん4ステップ。必要な本人確認書類、18歳未満・高校生の方の保護者同意書（PDF）、支払い方法、店舗の場所・営業時間（水曜定休）をご案内します。',
+    url, image: ORIGIN + '/img/ogp.jpg', ld, crumbs, body });
+  html = html.replace('<main class="rk">', '<main class="rk kt">');
+  write(path.join(OUT, url, 'index.html'), html);
+  sitemap.push([url, TODAY, 'monthly', '0.8']);
 }
 
 // ---------- 404 ページ ----------
