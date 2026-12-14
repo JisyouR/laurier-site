@@ -723,7 +723,7 @@ function buildHome(shops, souba) {
 
 // ---------- 作品別 当たり・高額カードランキング（2号店ユニアリ） ----------
 // /akiba2/ua/rank/ … 作品の一覧　/akiba2/ua/rank/{作品ID}/ … 作品ごとのランキング
-const OG_RANK = ORIGIN + '/assets/og-rank.jpg';   // 共有したときの画像（1200×630）
+const OG_RANK = ORIGIN + '/assets/og-rank-ua.jpg';   // 共有したときの画像（1200×630）
 const RANK_MIN = 3;   // 価格の付いたカードがこれ未満の作品はページを作らない（中身が薄いため）
 const isAP = r => /^AP/.test(String(r || ''));
 const byPrice = (a, b) => (b.price - a.price) || String(a.model).localeCompare(String(b.model));
