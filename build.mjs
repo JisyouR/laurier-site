@@ -256,6 +256,25 @@ async function main() {
   console.log(`完了：作品ページ ${nTitles}／ランキング ${shops.reduce((a, s) => a + (s.nRank || 0), 0)}／キャラ ${shops.reduce((a, s) => a + (s.nChara || 0), 0)}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
 }
 
+// ---------- 作品の略称（検索で使われる呼び方）。作品名にこの文字が含まれていれば付ける ----------
+const TITLE_ALIASES = [
+  ['Re:ゼロから始める異世界生活', ['リゼロ']], ['僕のヒーローアカデミア', ['ヒロアカ']], ['鬼滅の刃', ['鬼滅']], ['呪術廻戦', ['呪術']],
+  ['HUNTER×HUNTER', ['ハンターハンター', 'ハンター']], ['BLEACH', ['ブリーチ']], ['転生したらスライムだった件', ['転スラ']],
+  ['俺だけレベルアップな件', ['俺レベ']], ['ソードアート・オンライン', ['SAO']], ['コードギアス', ['ギアス']], ['魔法少女まどか☆マギカ', ['まどマギ']],
+  ['学園アイドルマスター', ['学マス']], ['アイドルマスター シャイニーカラーズ', ['シャニマス']], ['アイドルマスター シンデレラガールズ', ['デレマス']],
+  ['勝利の女神：NIKKE', ['ニケ']], ['ブルーロック', ['ブルロ']], ['鋼の錬金術師', ['ハガレン']], ['幽☆遊☆白書', ['幽白', '幽遊白書']],
+  ['るろうに剣心', ['るろ剣']], ['進撃の巨人', ['進撃']], ['シュタインズ・ゲート', ['シュタゲ']], ['〈物語〉シリーズ', ['物語シリーズ', '化物語']],
+  ['ヱヴァンゲリヲン新劇場版', ['エヴァ', 'エヴァンゲリオン']], ['To LOVEる', ['とらぶる']], ['東京喰種', ['東京グール']],
+  ['陰の実力者になりたくて', ['陰実']], ['魔都精兵のスレイブ', ['まとスレ']], ['シャングリラ・フロンティア', ['シャンフロ']],
+  ['君のことが大大大大大好きな100人の彼女', ['100カノ']], ['2.5次元の誘惑', ['にごりり']], ['アンデッドアンラック', ['アンデラ']],
+  ['ブラッククローバー', ['ブラクロ']], ['天元突破グレンラガン', ['グレンラガン']], ['D.Gray-man', ['Dグレ', 'ディーグレイマン']],
+  ['WIND BREAKER', ['ウィンブレ', 'ウィンドブレイカー']], ['SAKAMOTO DAYS', ['サカモトデイズ']], ['Dr.STONE', ['ドクスト', 'ドクターストーン']],
+  ['ワンパンマン', ['ワンパン']], ['怪獣８号', ['怪獣8号']], ['Tales of ARISE', ['テイルズオブアライズ', 'アライズ']],
+  ['SYNDUALITY Noir', ['シンデュアリティ']], ['GAMERA', ['ガメラ']], ['僕とロボコ', ['ロボコ']], ['鉄拳7', ['鉄拳']],
+];
+const titleAliases = name => { const n = String(name || ''); const e = TITLE_ALIASES.find(([k]) => n.includes(k)); return e ? e[1] : []; };
+const withAlias = name => { const a = titleAliases(name); return a.length ? `${name}（${a.join('・')}）` : name; };
+
 // ---------- 1店舗分（買取表TOP・作品・価格変動・カード） ----------
 function buildShop(s, shops, sitemap) {
   const { base, shop, page, genre, data } = s;
@@ -306,11 +325,12 @@ function buildShop(s, shops, sitemap) {
     if (!t.urlSafe || !list.length) continue;       // 英数字IDが無いタイトルは従来どおり（_redirects で表示）
     const url = titleUrl(s, t);
     const tp = list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price)[0];
-    const title = `${t.name} ${s.short ? s.short : ''}買取表${genre && genre !== s.short ? '｜' + genre : ''}｜${shop}`;
-    const desc = `${t.name}${genre ? '（' + genre + '）' : ''}の最新買取価格を掲載中（${list.length}種）。` +
+    const ta = s.dir.includes('ua') ? titleAliases(t.name) : [];
+    const title = `${t.name}${ta.length ? '（' + ta.join('・') + '）' : ''} ${s.short ? s.short : ''}買取表${genre && genre !== s.short ? '｜' + genre : ''}｜${shop}`;
+    const desc = `${t.name}${genre ? '（' + (ta.length ? ta.join('・') + '／' : '') + genre + '）' : ''}の最新買取価格を掲載中（${list.length}種）。` +
       (tp ? `最高買取は${tp.name}${tp.rarity ? '（' + tp.rarity + '）' : ''}の${fmtPrice(tp.price)}。` : '') +
       `秋葉原のトレカ専門店 ${shop}。カード名・型番で検索、価格順の並べ替えもできます。`;
-    const intro = `${shop}では、${genre ? genre + '「' + t.name + '」' : '「' + t.name + '」'}のカードを買取しています。` +
+    const intro = `${shop}では、${genre ? genre + '「' + t.name + '」' : '「' + t.name + '」'}${ta.length ? '（略称：' + ta.join('・') + '）' : ''}のカードを買取しています。` +
       `このページでは${list.length}種のカードの最新買取価格を掲載中です。買取価格は相場・在庫状況・カードの状態により変わる場合があります。`;
     let h = setHead(tpl, { title, desc, url, image: t.img || undefined });
     h = h1ToDiv(h, '<h1 class="sr" id="topH1" data-h1>', 'title topH1');
@@ -507,7 +527,8 @@ function cardPage(s, shops, c, updated, cssPath) {
     : R
     ? `${nameR}（${c.model}）は現在、${shop}の買取表に掲載していません。最終買取価格は${lastStr || '—'}（${jdate(c.lastDate)}時点）。お持ちの方は店頭で査定します。買取価格の推移グラフも掲載しています。`
     : `${nameR}（${c.model}）の買取価格は${priceStr}（${jdate(updated)}時点）。${t.name}のカードです。秋葉原のトレカ専門店 ${shop}で買取中。買取価格の推移グラフも掲載しています。`;
-  const descA = desc + (als.length ? `（${als.join('・')}）` : '');
+  const tAl = isUa ? titleAliases(t.name) : [];
+  const descA = desc + (als.length ? `（${als.join('・')}）` : '') + (tAl.length ? `作品の略称：${tAl.join('・')}。` : '');
   const chart = H && days ? historySvg(H, days, R ? undefined : c.price) : '';
   // 同じタイトルの高額カード
   const sameAll = s.data.cards[t.name] || [];
@@ -551,7 +572,7 @@ ${header}
     ${ch ? `<tr><th>キャラ</th><td><a href="${ch.url}">${esc(ch.name)}のカード一覧（全${ch.cards.length}種）</a></td></tr>` : ''}
     ${c.rarity ? `<tr><th>レアリティ</th><td>${esc(c.rarity)}</td></tr>` : ''}
     ${c.model ? `<tr><th>型番</th><td>${esc(c.model)}</td></tr>` : ''}
-    <tr><th>収録・区分</th><td><a href="${tUrl}">${esc(t.name)}</a></td></tr>
+    <tr><th>収録・区分</th><td><a href="${tUrl}">${esc(isUa ? withAlias(t.name) : t.name)}</a></td></tr>
     <tr><th>買取店舗</th><td>${esc(shop)}</td></tr>
     <tr><th>買取価格</th><td><b id="cpPrice2">${c.catalog ? '掲載なし（店頭で査定）' : R ? '掲載なし（最終 ' + esc(lastStr || '—') + '・' + jdate(c.lastDate) + '時点）' : esc(priceStr)}</b></td></tr>
   </table></section>
@@ -895,8 +916,8 @@ function buildRank(s, cssPath, sitemap) {
       const ps = (data.cards[n] || []).map(c => typeof c.price === 'number' ? c.price : 0);
       return { n, u, hi: Math.max(0, ...ps) };
     }).sort((a, b) => b.hi - a.hi).slice(0, 8);
-    const title = `【ユニアリ】${t.name}の当たりランキング｜買取価格・相場・カードリスト【${upd}更新】｜${shop}`;
-    const desc = `${t.name}（ユニオンアリーナ）の当たり・高額カードランキング。` + (best ? `1位は${label(best)}の${yen(best.price)}。` : '') +
+    const title = `【ユニアリ】${withAlias(t.name)}の当たりランキング｜買取価格・相場・カードリスト【${upd}更新】｜${shop}`;
+    const desc = `${withAlias(t.name)}（ユニオンアリーナ）の当たり・高額カードランキング。` + (best ? `1位は${label(best)}の${yen(best.price)}。` : '') +
       (bestC && bestC !== best ? `キャラカードは${rName(bestC)}の${yen(bestC.price)}が1位。` : '') + `レアリティ別の買取価格とカードリスト（全${all.length}種）も掲載。${shop}の買取価格を毎日更新。`;
     const crumbs = [['TOP', '/'], [page, base], [t.name, tUrl], ['当たりランキング', url]];
     const ld = [crumbsLd(crumbs),
@@ -904,7 +925,7 @@ function buildRank(s, cssPath, sitemap) {
         itemListElement: (chara.length ? chara : priced).slice(0, 10).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: rName(c), url: ORIGIN + cardUrl(s, c) })) },
       { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
     const body = `<span class="rk-badge">ユニアリ・${esc(s.store)}の買取価格</span>
-<h1>【ユニアリ】${esc(t.name)}の当たりランキング／買取価格・相場／カードリスト</h1>
+<h1>【ユニアリ】${esc(withAlias(t.name))}の当たりランキング／買取価格・相場／カードリスト</h1>
 <p class="rk-meta">${upd}更新・掲載${all.length}種・毎日自動で更新</p>
 <section class="rk-box"><h2>この作品の当たりは？</h2><ul>${pts.map(x => `<li>${x}</li>`).join('')}</ul></section>
 <nav class="rk-box rk-toc" aria-label="目次"><h2>目次</h2><ol><li><a href="#rk1">当たり・高額カードランキング TOP10</a></li><li><a href="#rk2">レアリティ別の買取価格・カードリスト</a></li><li><a href="#rk3">よくある質問</a></li><li><a href="#rk4">ほかの作品のランキング</a></li></ol></nav>
@@ -926,13 +947,13 @@ function buildRank(s, cssPath, sitemap) {
 <p class="rk-box" style="font-size:13px;line-height:1.8">ユニアリ（ユニオンアリーナ）の作品ごとに、当たり・高額カードのランキングとレアリティ別の買取価格をまとめています。価格は${esc(shop)}の買取価格で、毎日更新しています。</p>
 <div class="rk-find"><input type="search" id="rkQ" placeholder="作品名で探す（例：ウマ娘、鬼滅、呪術）" aria-label="作品名で探す" autocomplete="off">
 <div class="rk-tabs" id="rkSort" role="group" aria-label="並び順"><button type="button" data-k="p" aria-pressed="true">最高額順</button><button type="button" data-k="o" aria-pressed="false">新しい順</button><button type="button" data-k="a" aria-pressed="false">50音順</button></div></div>
-<ul class="rk-hub" id="rkHub" style="margin-top:12px">${items.map(x => `<li data-p="${x.best ? x.best.price : 0}" data-o="${x.order}" data-a="${esc(x.t.name)}"><a href="${x.url}">${x.t.img ? `<img src="${esc(small(x.t.img, 200))}" alt="" loading="lazy" decoding="async">` : '<span class="ph"></span>'}` +
+<ul class="rk-hub" id="rkHub" style="margin-top:12px">${items.map(x => `<li data-p="${x.best ? x.best.price : 0}" data-o="${x.order}" data-a="${esc(x.t.name)}" data-k="${esc([x.t.name, ...titleAliases(x.t.name)].join(' '))}"><a href="${x.url}">${x.t.img ? `<img src="${esc(small(x.t.img, 200))}" alt="" loading="lazy" decoding="async">` : '<span class="ph"></span>'}` +
     `<span class="tx"><span>${esc(x.t.name)}</span><small>${x.n}種${x.best ? '・最高 ' + esc(x.best.rarity || '') : ''}</small></span><b>${x.best ? esc(yen(x.best.price)) : ''}</b></a></li>`).join('')}</ul>
 <p class="rk-hint" id="rkNone" hidden>見つかりませんでした。</p>
 <a class="cp-cta" href="${base}"><span>${esc(page)}を見る<small>全作品の買取価格</small></span><span aria-hidden="true">›</span></a>`;
   const js = `(function () { var ul = document.getElementById('rkHub'), q = document.getElementById('rkQ'), none = document.getElementById('rkNone');
   var norm = function (v) { return String(v).toLowerCase().replace(/[\\u30a1-\\u30f6]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }).replace(/\\s/g, ''); };
-  q.addEventListener('input', function () { var k = norm(q.value), n = 0; [].forEach.call(ul.children, function (li) { var on = !k || norm(li.dataset.a).indexOf(k) >= 0; li.hidden = !on; if (on) n++; }); none.hidden = n > 0; });
+  q.addEventListener('input', function () { var k = norm(q.value), n = 0; [].forEach.call(ul.children, function (li) { var on = !k || norm(li.dataset.k).indexOf(k) >= 0; li.hidden = !on; if (on) n++; }); none.hidden = n > 0; });
   document.getElementById('rkSort').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
     [].forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', x === b); });
     [].slice.call(ul.children).sort(function (a, c) { return k === 'p' ? c.dataset.p - a.dataset.p : k === 'o' ? a.dataset.o - c.dataset.o : a.dataset.a.localeCompare(c.dataset.a, 'ja'); }).forEach(function (li) { ul.appendChild(li); }); }); })();`;
@@ -1006,7 +1027,7 @@ function buildChara(s, cssPath, sitemap) {
     const url = ch.url;
     const title = `${ch.name}の買取価格一覧【ユニアリ】${topR ? topR + '・' : ''}パラレル全${cs.length}種｜${shop}`;
     const desc = `ユニアリ（ユニオンアリーナ）「${ch.name}」のカードの買取価格一覧（全${cs.length}種）。` + (best ? `最高は${rName(best)}の${yen(best.price)}。` : '') +
-      (star ? `パラレル（★付き）は${star}種。` : '') + `収録：${titles.map(t => t.name).join('・')}。${shop}の買取価格を毎日更新。`;
+      (star ? `パラレル（★付き）は${star}種。` : '') + `収録：${titles.map(t => withAlias(t.name)).join('・')}。${shop}の買取価格を毎日更新。`;
     const crumbs = [['TOP', '/'], [page, base], [t0.name, tUrl0], [ch.name + 'のカード一覧', url]];
     const li = c => `<li><a href="${cardUrl(s, c)}">${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<span class="ph"></span>'}` +
       `<span class="tx"><span>${esc(rName(c))}${/[★☆]/.test(c.rarity || '') ? ' <small style="display:inline;color:#b45309">パラレル</small>' : ''}</span><small>${esc(c.title.name)}｜${esc(c.model)}</small></span><b>${esc(fmtPrice(c.price) || '要問い合わせ')}</b></a></li>`;
