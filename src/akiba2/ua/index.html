@@ -139,6 +139,8 @@
   .notice ul { padding-left: 1.2em; }
   .notice .link { color: #2563eb; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rk-entry { display: inline-flex; margin: -4px 16px 12px; font-size: 13px; font-weight: bold; color: #2563eb; text-decoration: none; }
+  .rk-entry[hidden] { display: none; }
   .intro { margin: -4px 16px 12px; font-size: 12.5px; line-height: 1.7; color: #475569; }
   .more { margin: 26px 16px 0; }
   .more h2 { font-size: 16px; margin-bottom: 10px; }
@@ -441,6 +443,7 @@
 
   <div class="detail-title" id="detailTitle" data-h1></div>
   <p class="intro" id="detailIntro" hidden></p>
+  <a class="rk-entry" id="rankLink" href="#" hidden>この作品の当たりランキング ›</a>
 
   <div class="tools" id="tools">
     <div class="search"><input type="search" id="q" placeholder="カード名・型番で検索" autocomplete="off" aria-label="カード名・型番で検索" enterkeyhint="search"></div>
@@ -1066,6 +1069,9 @@
     intro.textContent = `${SHOP}では、${GENRE ? GENRE + '「' + name + '」' : '「' + name + '」'}のカードを買取しています。` +
       `このページでは${n}種のカードの最新買取価格を掲載中です。買取価格は相場・在庫状況・カードの状態により変わる場合があります。`;
     if (t) { renderRelated(t); recordView(t); renderRepTitle(t); }
+    const rl = document.getElementById('rankLink');
+    const nP = (DATA.cards[name] || []).filter(c => typeof c.price === 'number' && c.price > 0).length;
+    if (t && /^[0-9A-Za-z_-]+$/.test(String(t.slug)) && nP >= 3) { rl.href = BASE + 'rank/' + encodeURIComponent(t.slug) + '/'; rl.hidden = false; } else rl.hidden = true;
     trackView('2号店ユニアリ', name, t && t.slug);
   }
 
@@ -1078,6 +1084,7 @@
     hero.style.display = 'none';
     document.getElementById('detailTitle').textContent = '全タイトルから検索';
     document.getElementById('detailIntro').hidden = true;
+    document.getElementById('rankLink').hidden = true;
     document.getElementById('moreSec').hidden = true;
     setMeta(`「${query}」の検索結果｜${PAGE_NAME}｜${SHOP}`, DEFAULT_DESC, BASE);
     setCrumbs(`「${query}」の検索結果`);

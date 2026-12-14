@@ -197,6 +197,10 @@
   .hs-works { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
   .hs-works a { background: #fff; border-radius: 12px; padding: 11px 12px; min-height: 58px; display: flex; flex-direction: column; justify-content: center; gap: 2px; box-shadow: 0 2px 8px rgba(30,27,46,.06); }
   .hs-works .n { font-size: 13px; font-weight: 800; line-height: 1.35; }
+  .hs-works .hs-w { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(30,27,46,.06); display: flex; flex-direction: column; overflow: hidden; }
+  .hs-works .hs-w a { box-shadow: none; border-radius: 0; background: none; }
+  .hs-works .hs-w a.rk { min-height: 0; padding: 8px 12px; border-top: 1px solid #f1f0f6; font-size: 11.5px; font-weight: 800; color: #2f63b8; }
+  .hs-more { display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 10px; border-radius: 12px; background: linear-gradient(90deg, #2f63b8, #4a82d0); color: #fff; font-size: 13.5px; font-weight: 800; }
   .hs-works .c { font-size: 11px; color: var(--sub); }
   @media (min-width: 720px) { .hs-works { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>

@@ -253,7 +253,7 @@ async function main() {
     sitemap.map(([p, lm, cf, pr]) => `  <url><loc>${esc(ORIGIN + p)}</loc><lastmod>${lm}</lastmod><changefreq>${cf}</changefreq><priority>${pr}</priority></url>`).join('\n') +
     '\n</urlset>\n';
   write(path.join(OUT, 'sitemap.xml'), xml);
-  console.log(`完了：作品ページ ${nTitles}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
+  console.log(`完了：作品ページ ${nTitles}／ランキング ${shops.reduce((a, s) => a + (s.nRank || 0), 0)}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
 }
 
 // ---------- 1店舗分（買取表TOP・作品・価格変動・カード） ----------
@@ -264,6 +264,7 @@ function buildShop(s, shops, sitemap) {
   const top = priced[0];
   const updated = data.updated && !isNaN(data.updated) ? new Date(data.updated.getTime() + 9 * 3600e3).toISOString().slice(0, 10) : TODAY;
   const titlesWithCards = data.titles.filter(t => (data.cards[t.name] || []).length);
+  rankSetup(s);
 
   // 共通：TOPの説明文に件数と最高買取を入れる（JS が戻すときも同じ文になるように DEFAULT_DESC も書き換える）
   const topDesc = s.topDesc.replace(/。?$/, '。') + (all.length ? `掲載${all.length.toLocaleString('ja-JP')}種${top ? `・最高買取${yen(top.price)}（${top.name}）` : ''}。` : '');
@@ -316,6 +317,7 @@ function buildShop(s, shops, sitemap) {
     h = sub1(h, /<div id="topView">/, '<div id="topView" hidden>', 'title topView');
     h = sub1(h, /<div id="detailView" hidden>/, '<div id="detailView">', 'title detailView');
     h = sub1(h, /<p class="intro" id="detailIntro" hidden><\/p>/, `<p class="intro" id="detailIntro">${esc(intro)}</p>`, 'intro');
+    if (rankUrl(s, t)) h = sub1(h, /<a class="rk-entry" id="rankLink" href="#" hidden>/, `<a class="rk-entry" id="rankLink" href="${rankUrl(s, t)}">`, 'rankLink');
     h = sub1(h, /<div class="detail-hero" id="detailHero"><\/div>/, `<div class="detail-hero" id="detailHero">${t.img ? `<img src="${esc(small(t.img, 480))}" alt="${esc(t.name)}">` : ''}</div>`, 'hero');
     h = sub1(h, /<span id="count"><\/span>/, `<span id="count">全${list.length}件</span>`, 'count');
     h = sub1(h, /<div class="cards" id="cards"><\/div>/, `<div class="cards" id="cards">${list.map((c, i) => cardHtml(s, c, i)).join('')}</div>`, 'cards');
@@ -339,6 +341,7 @@ function buildShop(s, shops, sitemap) {
     write(path.join(OUT, base, 'c', c.slug, 'index.html'), cardPage(s, shops, c, updated, assetCss));
     if (!c.noindex) sitemap.push([base + 'c/' + c.slug + '/', TODAY, 'monthly', '0.3']);
   }
+  s.nRank = buildRank(s, assetCss, sitemap);
   const nCat = (s.catalog || []).length;
   return { cards: all.length + s.retired.length + nCat, titles, retired: s.retired.length + nCat };
 }
@@ -360,12 +363,12 @@ function hotSection(s, list, heading, moreUrl, moreText) {
 // カードページは軽くするため、買取表の CSS を1つのファイルにして共有する
 const cssWritten = new Map();
 function writeSharedCss(s) {
-  const css = s.tpl.match(/<style>([\s\S]*?)<\/style>/)[1] + CARD_CSS;
+  const css = s.tpl.match(/<style>([\s\S]*?)<\/style>/)[1] + CARD_CSS_BASE + RANK_CSS;
   const name = '/assets/site-' + (s.dir.includes('pokeca') || s.dir === 'honten/' ? 'pk' : 'ua') + '.css';
   if (!cssWritten.has(name)) { write(path.join(OUT, name), css); cssWritten.set(name, true); }
   return name;
 }
-const CARD_CSS = `
+const CARD_CSS_BASE = `
 /* ===== カード個別ページ ===== */
 .cp { padding: 4px 16px 24px; }
 .cp-top { display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-areas: "img info" "img buy"; grid-template-rows: auto 1fr; column-gap: 16px; align-items: start; align-content: start; }
@@ -433,6 +436,7 @@ const CARD_CSS = `
 .cp-btns a.sub { background: #fff; color: #1e293b; border: 1px solid #cbd5e1; }
 `;
 
+// （CARD_CSS は RANK_CSS を足したもの。下で定義）
 // 推移グラフ（SVG）。h = [[日付の番号, 価格]...]、days = 日付の一覧
 function historySvg(h, days, now) {
   const pts = h.map(([di, p]) => [new Date(days[di] + 'T00:00:00+09:00').getTime(), p]);
@@ -531,7 +535,7 @@ ${header}
       <a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表を見る<small>全${sameAll.length}種のカードを掲載</small></span><span aria-hidden="true">›</span></a>
     </div>
   </div>
-  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>
+  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>${rankUrl(s, t) ? `<a class="cp-rkl" href="${rankUrl(s, t)}">${esc(t.name)}の当たりランキングを見る ›</a>` : ''}
     <div class="cp-strip">${rel.map(x => `<a href="${cardUrl(s, x)}"><span class="im">${x.imageUrl ? `<img src="${esc(small(x.imageUrl, 200))}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : ''}</span>` +
       `<span class="n">${esc(x.name)}${x.rarity ? '（' + esc(x.rarity) + '）' : ''}</span><b>${esc(fmtPrice(x.price) || '要問い合わせ')}</b></a>`).join('')}` +
       `<a class="all" href="${tUrl}"><span>${esc(t.name)}</span><b>全${sameAll.length}種を見る ›</b></a></div></section>` : ''}
@@ -690,9 +694,9 @@ function buildHome(shops, souba) {
   // 2) 高額買取ランキング：ユニオンアリーナ（2号店）／ポケカ（本店）
   const rank = (s, id, hidden) => {
     const list = priced(s).slice(0, 5);
-    return `<ol class="hs-rank" id="${id}"${hidden ? ' hidden' : ''}>${list.map((c, i) => `<li><span class="no">${i + 1}</span>` +
+    return `<div id="${id}"${hidden ? ' hidden' : ''}><ol class="hs-rank">${list.map((c, i) => `<li><span class="no">${i + 1}</span>` +
       `${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<img alt="">'}` +
-      `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span><span class="m">${esc(c.title.name)}｜${esc(c.model)}</span>${shopTag(s)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol>`;
+      `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span><span class="m">${esc(c.title.name)}｜${esc(c.model)}</span>${shopTag(s)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol>${s && s.rank && s.rank.size ? `<a class="hs-more" href="${s.base}rank/">作品別の当たりランキングを見る ›</a>` : ''}</div>`;
   };
   if (nigoUa || honPk) {
     out += `<section class="hs" aria-labelledby="hs-rank"><div class="hs-h"><h2 id="hs-rank">高額買取ランキング</h2></div><div class="hs-box">` +
@@ -701,7 +705,9 @@ function buildHome(shops, souba) {
   }
 
   // 3) 人気の作品から探す（店舗タブ。カードの種類が多い順）
-  const works = list => list.slice(0, 6).map(({ s, t, n }) => `<a href="${titleUrl(s, t)}"><span class="n">${esc(t.name)}</span><span class="c">${n}種のカードを買取中</span></a>`).join('');
+  const works = list => list.slice(0, 6).map(({ s, t, n }) => rankUrl(s, t)
+    ? `<div class="hs-w"><a href="${titleUrl(s, t)}"><span class="n">${esc(t.name)}</span><span class="c">${n}種のカードを買取中</span></a><a class="rk" href="${rankUrl(s, t)}">当たりランキング ›</a></div>`
+    : `<a href="${titleUrl(s, t)}"><span class="n">${esc(t.name)}</span><span class="c">${n}種のカードを買取中</span></a>`).join('');
   const top = (...ss) => ss.filter(Boolean).flatMap(s => s.data.titles.filter(t => t.urlSafe).map(t => ({ s, t, n: (s.data.cards[t.name] || []).length })))
     .filter(x => x.n > 0).sort((a, b) => b.n - a.n);
   const wN = top(nigoUa), wH = top(honPk, honUa);
@@ -713,6 +719,222 @@ function buildHome(shops, souba) {
 
   h = h.replace('<div id="homeSeo"></div>', `<div id="homeSeo">${out}</div>`);
   write(p, h);
+}
+
+// ---------- 作品別 当たり・高額カードランキング（2号店ユニアリ） ----------
+// /akiba2/ua/rank/ … 作品の一覧　/akiba2/ua/rank/{作品ID}/ … 作品ごとのランキング
+const RANK_MIN = 3;   // 価格の付いたカードがこれ未満の作品はページを作らない（中身が薄いため）
+const isAP = r => /^AP/.test(String(r || ''));
+const byPrice = (a, b) => (b.price - a.price) || String(a.model).localeCompare(String(b.model));
+function rankSetup(s) {
+  if (s.dir !== 'akiba2/ua/') return;
+  s.rank = new Map();
+  for (const t of s.data.titles) {
+    if (!t.urlSafe) continue;
+    const priced = (s.data.cards[t.name] || []).filter(c => typeof c.price === 'number' && c.price > 0);
+    if (priced.length >= RANK_MIN) s.rank.set(t.name, s.base + 'rank/' + encodeURIComponent(t.slug) + '/');
+  }
+}
+const rankUrl = (s, t) => s.rank && s.rank.get(t.name);
+const RANK_CSS = `
+/* ===== 作品別ランキング ===== */
+.rk { padding: 4px 16px 28px; max-width: 760px; margin: 0 auto; }
+.rk-badge { display: inline-block; background: #2f63b8; color: #fff; font-size: 11px; font-weight: bold; padding: 3px 10px; border-radius: 999px; }
+.rk h1 { font-size: 20px; line-height: 1.45; margin: 8px 0 4px; overflow-wrap: anywhere; }
+.rk-meta { font-size: 12px; color: #64748b; }
+.rk-box { margin-top: 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; }
+.rk-box h2 { font-size: 15px; margin: 0 0 6px; }
+.rk-box ul, .rk-box ol { padding-left: 1.3em; font-size: 13px; line-height: 1.9; }
+.rk-toc a { color: #2563eb; text-decoration: none; font-weight: bold; }
+.rk-sec { margin-top: 24px; }
+.rk-sec > h2 { font-size: 17px; margin: 0 0 10px; }
+.rk-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.rk-tabs button { flex: 1; min-height: 42px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; }
+.rk-tabs button[aria-pressed="true"] { background: #1e293b; color: #fff; border-color: #1e293b; }
+.rk [hidden] { display: none !important; }
+.rk-pod { display: flex; gap: 8px; align-items: flex-end; max-width: 520px; margin: 0 auto; }
+.rk-pod a { flex: 1; min-width: 0; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px; color: #1e293b; text-decoration: none; display: flex; flex-direction: column; gap: 4px; }
+.rk-pod a.no1 { flex: 1.25; border: 2px solid #c99a1a; }
+.rk-pod .im { position: relative; aspect-ratio: 5 / 7; background: #f1f5f9; border-radius: 6px; }
+.rk-pod .im img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
+.rk-pod .md { position: absolute; top: -6px; left: -6px; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 900; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+.rk-pod .n { font-size: 12px; font-weight: bold; line-height: 1.35; overflow-wrap: anywhere; }
+.rk-pod .r { font-size: 10.5px; color: #64748b; overflow-wrap: anywhere; }
+.rk-pod b { font-size: 15px; color: #dc2626; } .rk-pod a.no1 b { font-size: 18px; }
+.rk-list { list-style: none; margin-top: 10px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; padding: 0; }
+.rk-list li a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid #f1f5f9; color: #1e293b; text-decoration: none; }
+.rk-list li:first-child a { border-top: 0; }
+.rk-list .no { flex: 0 0 22px; text-align: center; font-weight: 900; color: #64748b; }
+.rk-list img, .rk-list .ph { flex: 0 0 40px; width: 40px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; background: #f1f5f9; }
+.rk-list .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rk-list .tx span:first-child { font-size: 13px; font-weight: bold; overflow-wrap: anywhere; }
+.rk-list .tx small { font-size: 10.5px; color: #64748b; overflow-wrap: anywhere; }
+.rk-list b { color: #dc2626; white-space: nowrap; font-size: 14px; }
+.rk-hint { font-size: 11px; color: #64748b; margin-top: 6px; }
+.rk-tbl { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+.rk-tbl th, .rk-tbl td { padding: 9px 10px; border-top: 1px solid #f1f5f9; text-align: left; }
+.rk-tbl thead th { background: #f1f5f9; font-size: 11px; color: #64748b; border-top: 0; }
+.rk-tbl td:nth-child(2) { text-align: center; color: #64748b; } .rk-tbl td:last-child { text-align: right; font-weight: bold; white-space: nowrap; }
+.rk-tbl td:last-child span { color: #dc2626; }
+.rk h3 { font-size: 14px; margin: 18px 0 6px; border-left: 4px solid #2f63b8; padding-left: 8px; }
+.rk-more summary { cursor: pointer; font-size: 12.5px; font-weight: bold; color: #2563eb; padding: 8px 2px; list-style: none; }
+.rk-more summary::-webkit-details-marker { display: none; }
+.rk-more[open] summary { display: none; }
+.rk-faq dt { font-weight: bold; font-size: 13px; margin-top: 10px; } .rk-faq dt:first-child { margin-top: 0; }
+.rk-faq dd { margin: 2px 0 0; font-size: 13px; line-height: 1.7; color: #334155; }
+.rk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-chips a { background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 8px 12px; font-size: 12.5px; font-weight: bold; color: #1e293b; text-decoration: none; }
+.rk-chips a.all { background: #1e293b; color: #fff; border-color: #1e293b; }
+.rk-hub { list-style: none; padding: 0; display: grid; gap: 8px; }
+.rk-hub a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; color: #1e293b; text-decoration: none; }
+.rk-hub img, .rk-hub .ph { flex: 0 0 72px; width: 72px; height: 44px; object-fit: cover; border-radius: 6px; background: #e2e8f0; }
+.rk-hub .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rk-hub .tx span:first-child { font-size: 13px; font-weight: bold; line-height: 1.35; overflow-wrap: anywhere; }
+.rk-hub small { font-size: 11px; color: #64748b; }
+.rk-hub b { color: #dc2626; white-space: nowrap; font-size: 14px; }
+.rk-find { margin-top: 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.rk-find input { height: 42px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 15px; font-family: inherit; }
+.rk-find .rk-tabs { margin: 0; }
+.cp-rkl { display: block; margin-top: 4px; font-size: 12.5px; font-weight: bold; color: #2563eb; text-decoration: none; overflow-wrap: anywhere; }
+.rk-entry { display: inline-flex; align-items: center; gap: 4px; margin: 0 16px 12px; font-size: 13px; font-weight: bold; color: #2563eb; text-decoration: none; }
+`;
+function rankShell(s, cssPath, { title, desc, url, image, ld, crumbs, body, script }) {
+  const head = cardHead(s.tpl, { title, desc, url, image, cssPath, ld });
+  const header = s.tpl.match(/<header class="g-head">[\s\S]*?<\/header>/)[0];
+  const footer = s.tpl.match(/<footer class="g-foot"[\s\S]*?<\/footer>/)[0].replace(/<button type="button" id="installBtn">[\s\S]*?<\/button>/, '');
+  return `${head}
+<body>
+${header}
+<nav class="crumbs" aria-label="現在地"><ol id="crumbs">${crumbsHtml(crumbs)}</ol></nav>
+<main class="rk">
+${body}
+</main>
+${footer}
+${script ? `<script>${script}</script>` : ''}
+<script>try { gtag('event', 'page_view', { page_title: document.title, page_location: location.href, store: ${JSON.stringify(s.store)}, page_kind: 'ランキング' }); } catch (e) {}</script>
+</body>
+</html>
+`;
+}
+const MEDAL = ['#c99a1a', '#8f98a8', '#b5713a'];
+const rName = c => c.name + (c.rarity ? '（' + c.rarity + '）' : '');
+function rankBlock(s, list, id, hidden) {
+  const top = list.slice(0, 10);
+  const pod = top.slice(0, 3).map((c, i) => `<a class="${i === 0 ? 'no1' : ''}" href="${cardUrl(s, c)}"><span class="im">${c.imageUrl ? `<img src="${esc(small(c.imageUrl, i === 0 ? 300 : 240))}" alt="${esc(rName(c))}" ${i ? 'loading="lazy" ' : ''}decoding="async">` : ''}<span class="md" style="background:${MEDAL[i]}">${i + 1}</span></span>` +
+    `<span class="n">${esc(c.name)}</span><span class="r">${esc(c.rarity || '')}</span><b>${esc(yen(c.price))}</b></a>`).join('');
+  const rest = top.slice(3).map((c, i) => `<li><a href="${cardUrl(s, c)}"><span class="no">${i + 4}</span>${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<span class="ph"></span>'}` +
+    `<span class="tx"><span>${esc(rName(c))}</span><small>${esc(c.model)}</small></span><b>${esc(yen(c.price))}</b></a></li>`).join('');
+  return `<div id="${id}"${hidden ? ' hidden' : ''}><div class="rk-pod">${pod}</div>${rest ? `<ol class="rk-list" start="4">${rest}</ol>` : ''}</div>`;
+}
+const TAB_JS = `document.querySelectorAll('.rk-tabs[data-group]').forEach(function (g) { g.addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return;
+  g.querySelectorAll('button[data-tab]').forEach(function (x) { var on = x === b; x.setAttribute('aria-pressed', on); var el = document.getElementById(x.dataset.tab); if (el) el.hidden = !on; }); }); });`;
+
+function buildRank(s, cssPath, sitemap) {
+  if (!s.rank || !s.rank.size) return 0;
+  const { base, shop, page, data } = s;
+  const upd = mdj(TODAY);
+  const info = [];   // 一覧ページ用
+  data.titles.forEach((t, order) => {
+    const url = rankUrl(s, t);
+    if (!url) return;
+    const all = data.cards[t.name] || [];
+    const priced = all.filter(c => typeof c.price === 'number' && c.price > 0).sort(byPrice);
+    const chara = priced.filter(c => !isAP(c.rarity)), ap = priced.filter(c => isAP(c.rarity));
+    const tUrl = titleUrl(s, t);
+    const best = priced[0], bestC = chara[0];
+    info.push({ t, url, n: all.length, best, order });
+    const label = c => isAP(c.rarity) ? `APカード（${c.rarity}）` : rName(c);
+    // レアリティ別
+    const groups = new Map();
+    for (const c of all) { const r = c.rarity || '（その他）'; if (!groups.has(r)) groups.set(r, []); groups.get(r).push(c); }
+    const gl = [...groups.entries()].map(([r, cs]) => {
+      const ps = cs.filter(c => typeof c.price === 'number' && c.price > 0).map(c => c.price);
+      return { r, cs: cs.slice().sort((a, b) => (typeof b.price === 'number' ? b.price : -1) - (typeof a.price === 'number' ? a.price : -1) || String(a.model).localeCompare(String(b.model))),
+        lo: ps.length ? Math.min(...ps) : null, hi: ps.length ? Math.max(...ps) : null };
+    }).sort((a, b) => (b.hi ?? -1) - (a.hi ?? -1));
+    const star = all.filter(c => /[★☆]/.test(c.rarity || '')).length;
+    const s3 = groups.get('SR★★★');
+    // 要点
+    const pts = [];
+    if (best) pts.push(`いちばん高いのは<b>${esc(label(best))}</b>で <b class="pr">${esc(yen(best.price))}</b>`);
+    if (bestC && bestC !== best) pts.push(`キャラカードの1位は<b>${esc(rName(bestC))}</b> <b class="pr">${esc(yen(bestC.price))}</b>`);
+    if (s3) pts.push(`SR★★★は${s3.length}種、★付き（パラレル）は全部で${star}種`);
+    else if (star) pts.push(`★付き（パラレル）のカードは${star}種`);
+    pts.push(`掲載は全${all.length}種。買取価格は毎日更新しています`);
+    // タブ
+    const tabs = [];
+    if (chara.length) tabs.push(['rkC', 'キャラカード', chara]);
+    if (ap.length) tabs.push(['rkA', 'APカード', ap]);
+    if (chara.length && ap.length) tabs.push(['rkAll', 'すべて', priced]);
+    if (!tabs.length) tabs.push(['rkAll', 'すべて', priced]);
+    const rankHtml = (tabs.length > 1 ? `<div class="rk-tabs" data-group role="group" aria-label="カードの種類">${tabs.map(([id, l], i) => `<button type="button" data-tab="${id}" aria-pressed="${i === 0}">${l}</button>`).join('')}</div>` : '') +
+      tabs.map(([id, , list], i) => rankBlock(s, list, id, i > 0)).join('');
+    // レアリティ表・リスト
+    const tbl = `<table class="rk-tbl"><thead><tr><th>レアリティ</th><th>種類</th><th>買取価格</th></tr></thead><tbody>${gl.map(g =>
+      `<tr><td>${esc(g.r)}</td><td>${g.cs.length}種</td><td>${g.hi == null ? '—' : g.lo === g.hi ? `<span>${esc(yen(g.hi))}</span>` : `${esc(yen(g.lo))}〜<span>${esc(yen(g.hi))}</span>`}</td></tr>`).join('')}</tbody></table>`;
+    const li = c => `<li><a href="${cardUrl(s, c)}">${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<span class="ph"></span>'}` +
+      `<span class="tx"><span>${esc(c.name)}</span><small>${esc(c.model)}</small></span><b>${esc(fmtPrice(c.price) || '要問い合わせ')}</b></a></li>`;
+    const lists = gl.map(g => `<h3>${esc(g.r)}（${g.cs.length}種）</h3><ul class="rk-list">${g.cs.slice(0, 5).map(li).join('')}</ul>` +
+      (g.cs.length > 5 ? `<details class="rk-more"><summary>残り${g.cs.length - 5}種を見る ›</summary><ul class="rk-list">${g.cs.slice(5).map(li).join('')}</ul></details>` : '')).join('');
+    // よくある質問
+    const faq = [];
+    if (best) faq.push([`${t.name}でいちばん高いカードは？`, `${label(best)}で、${shop}の買取価格は${yen(best.price)}です（${upd}時点）。`]);
+    if (bestC && bestC !== best) faq.push([`${t.name}のキャラカードの当たりは？`, `${rName(bestC)}が${yen(bestC.price)}で1位です。${chara[1] ? `2位は${rName(chara[1])}の${yen(chara[1].price)}です。` : ''}`]);
+    faq.push(['買取表に載っていないカードも買取できますか？', '店頭で査定します。買取価格はカードの状態・在庫状況・相場により変わる場合があります。']);
+    // ほかの作品
+    const others = [...s.rank.entries()].filter(([n]) => n !== t.name).map(([n, u]) => {
+      const ps = (data.cards[n] || []).map(c => typeof c.price === 'number' ? c.price : 0);
+      return { n, u, hi: Math.max(0, ...ps) };
+    }).sort((a, b) => b.hi - a.hi).slice(0, 8);
+    const title = `【ユニアリ】${t.name}の当たりランキング｜買取価格・相場・カードリスト【${upd}更新】｜${shop}`;
+    const desc = `${t.name}（ユニオンアリーナ）の当たり・高額カードランキング。` + (best ? `1位は${label(best)}の${yen(best.price)}。` : '') +
+      (bestC && bestC !== best ? `キャラカードは${rName(bestC)}の${yen(bestC.price)}が1位。` : '') + `レアリティ別の買取価格とカードリスト（全${all.length}種）も掲載。${shop}の買取価格を毎日更新。`;
+    const crumbs = [['TOP', '/'], [page, base], [t.name, tUrl], ['当たりランキング', url]];
+    const ld = [crumbsLd(crumbs),
+      { '@context': 'https://schema.org', '@type': 'ItemList', name: `${t.name} 当たり・高額カードランキング`,
+        itemListElement: (chara.length ? chara : priced).slice(0, 10).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: rName(c), url: ORIGIN + cardUrl(s, c) })) },
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
+    const body = `<span class="rk-badge">ユニアリ・${esc(s.store)}の買取価格</span>
+<h1>【ユニアリ】${esc(t.name)}の当たりランキング／買取価格・相場／カードリスト</h1>
+<p class="rk-meta">${upd}更新・掲載${all.length}種・毎日自動で更新</p>
+<section class="rk-box"><h2>この作品の当たりは？</h2><ul>${pts.map(x => `<li>${x}</li>`).join('')}</ul></section>
+<nav class="rk-box rk-toc" aria-label="目次"><h2>目次</h2><ol><li><a href="#rk1">当たり・高額カードランキング TOP10</a></li><li><a href="#rk2">レアリティ別の買取価格・カードリスト</a></li><li><a href="#rk3">よくある質問</a></li><li><a href="#rk4">ほかの作品のランキング</a></li></ol></nav>
+<section class="rk-sec" id="rk1"><h2>当たり・高額カードランキング TOP10</h2>${rankHtml}<p class="rk-hint">同じ価格のときは型番の順。カードを押すと価格の推移が見られます。</p>
+<a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表をすべて見る<small>全${all.length}種の買取価格</small></span><span aria-hidden="true">›</span></a></section>
+<section class="rk-sec" id="rk2"><h2>レアリティ別の買取価格・カードリスト</h2>${tbl}${lists}</section>
+<section class="rk-sec" id="rk3"><h2>よくある質問</h2><dl class="rk-box rk-faq">${faq.map(([q, a]) => `<dt>Q. ${esc(q)}</dt><dd>A. ${esc(a)}</dd>`).join('')}</dl></section>
+<section class="rk-sec" id="rk4"><h2>ほかの作品のランキング</h2><div class="rk-chips">${others.map(o => `<a href="${o.u}">${esc(o.n)}</a>`).join('')}<a class="all" href="${base}rank/">すべての作品 ›</a></div></section>`;
+    write(path.join(OUT, url, 'index.html'), rankShell(s, cssPath, { title, desc, url, image: t.img || (best && best.imageUrl ? small(best.imageUrl, 600) : ''), ld, crumbs, body, script: TAB_JS }));
+    sitemap.push([url, TODAY, 'daily', '0.7']);
+  });
+  // ---- 一覧 ----
+  const url = base + 'rank/';
+  const items = info.slice().sort((a, b) => (b.best ? b.best.price : 0) - (a.best ? a.best.price : 0));
+  const crumbs = [['TOP', '/'], [page, base], ['当たりランキング', url]];
+  const body = `<span class="rk-badge">ユニアリ・${esc(s.store)}の買取価格</span>
+<h1>【ユニアリ】当たり・高額カードランキング 作品別まとめ</h1>
+<p class="rk-meta">${upd}更新・${info.length}作品</p>
+<p class="rk-box" style="font-size:13px;line-height:1.8">ユニアリ（ユニオンアリーナ）の作品ごとに、当たり・高額カードのランキングとレアリティ別の買取価格をまとめています。価格は${esc(shop)}の買取価格で、毎日更新しています。</p>
+<div class="rk-find"><input type="search" id="rkQ" placeholder="作品名で探す（例：ウマ娘、鬼滅、呪術）" aria-label="作品名で探す" autocomplete="off">
+<div class="rk-tabs" id="rkSort" role="group" aria-label="並び順"><button type="button" data-k="p" aria-pressed="true">最高額順</button><button type="button" data-k="o" aria-pressed="false">新しい順</button><button type="button" data-k="a" aria-pressed="false">50音順</button></div></div>
+<ul class="rk-hub" id="rkHub" style="margin-top:12px">${items.map(x => `<li data-p="${x.best ? x.best.price : 0}" data-o="${x.order}" data-a="${esc(x.t.name)}"><a href="${x.url}">${x.t.img ? `<img src="${esc(small(x.t.img, 200))}" alt="" loading="lazy" decoding="async">` : '<span class="ph"></span>'}` +
+    `<span class="tx"><span>${esc(x.t.name)}</span><small>${x.n}種${x.best ? '・最高 ' + esc(x.best.rarity || '') : ''}</small></span><b>${x.best ? esc(yen(x.best.price)) : ''}</b></a></li>`).join('')}</ul>
+<p class="rk-hint" id="rkNone" hidden>見つかりませんでした。</p>
+<a class="cp-cta" href="${base}"><span>${esc(page)}を見る<small>全作品の買取価格</small></span><span aria-hidden="true">›</span></a>`;
+  const js = `(function () { var ul = document.getElementById('rkHub'), q = document.getElementById('rkQ'), none = document.getElementById('rkNone');
+  var norm = function (v) { return String(v).toLowerCase().replace(/[\\u30a1-\\u30f6]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }).replace(/\\s/g, ''); };
+  q.addEventListener('input', function () { var k = norm(q.value), n = 0; [].forEach.call(ul.children, function (li) { var on = !k || norm(li.dataset.a).indexOf(k) >= 0; li.hidden = !on; if (on) n++; }); none.hidden = n > 0; });
+  document.getElementById('rkSort').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
+    [].forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', x === b); });
+    [].slice.call(ul.children).sort(function (a, c) { return k === 'p' ? c.dataset.p - a.dataset.p : k === 'o' ? a.dataset.o - c.dataset.o : a.dataset.a.localeCompare(c.dataset.a, 'ja'); }).forEach(function (li) { ul.appendChild(li); }); }); })();`;
+  write(path.join(OUT, url, 'index.html'), rankShell(s, cssPath, {
+    title: `【ユニアリ】当たり・高額カードランキング 作品別まとめ【${upd}更新】｜${shop}`,
+    desc: `ユニアリ（ユニオンアリーナ）の当たり・高額カードランキングを${info.length}作品ぶん掲載。作品ごとの1位のカード、レアリティ別の買取価格、カードリストが分かります。${shop}の買取価格を毎日更新。`,
+    url, ld: [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'ItemList', name: 'ユニアリ 作品別 当たりランキング',
+      itemListElement: items.slice(0, 50).map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.t.name, url: ORIGIN + x.url })) }],
+    crumbs, body, script: js }));
+  sitemap.push([url, TODAY, 'daily', '0.8']);
+  return info.length;
 }
 
 // ---------- 404 ページ ----------
