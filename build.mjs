@@ -148,6 +148,14 @@ async function loadArchive() {
   throw new Error('前回のカード一覧（アーカイブ）を読み込めませんでした：' + (last && last.message));
 }
 
+// 検索に出すレアリティ（★付き・OBC・UR・PR・SP・AP・SR・Pc〜）。R・U・C・空欄などは検索に出さない（noindex）
+function indexRarity(r) {
+  r = String(r || '').trim();
+  if (!r) return false;
+  if (/[★☆]/.test(r) || /^Pc/i.test(r)) return true;
+  return ['OBC', 'UR', 'PR', 'SP', 'AP', 'SR'].includes(r.toUpperCase());
+}
+
 // ---------- 店舗（買取表）の設定は src のページから読み取る ----------
 const SHOP_DIRS = ['honten/', 'honten/ua/', 'akiba2/ua/', 'akiba2/pokeca/'];
 function shopConfig(dir) {
@@ -178,6 +186,8 @@ async function main() {
     s.histData = await getJSON(s.hist).catch(e => { console.warn('  推移データなし：', s.dir, e.message); return null; });
   }));
   const soubaList = await getJSON('api=souba').catch(e => { console.warn('  相場まとめ一覧なし：', e.message); return null; });
+  // ユニアリの全カード（master）。取れなければ、マスターだけのカードのページは今回は作らない
+  const masterData = await getJSON('api=master').catch(e => { console.warn('  master なし：', e.message); return null; });
 
   const sitemap = [];   // [path, lastmod, changefreq, priority]
   sitemap.push(['/', TODAY, 'daily', '1.0']);
@@ -209,6 +219,22 @@ async function main() {
       return { slug, name: e.n, rarity: e.r, model: e.m, imageUrl: e.img, id: e.id ?? null, dk: e.dk || '', price: e.p, title: t,
         retired: true, lastDate: e.last };
     });
+  }
+  if (masterData && masterData.cards) {
+    const s = shops.find(x => x.dir === 'akiba2/ua/');
+    const have = new Set(s.list.map(c => c.slug).concat(s.retired.map(c => c.slug)));
+    s.catalog = [];
+    for (const m of masterData.cards) {
+      const [id, name, rarity, model, cat, img] = m;
+      const c = { id: typeof id === 'number' ? id : null, name, rarity, model, imageUrl: fullUrl(img), dk: '' };
+      if (c.id == null) continue;
+      c.slug = cardSlug(c);
+      if (have.has(c.slug)) continue;
+      have.add(c.slug);
+      c.title = s.data.titles.find(x => x.name === cat) || { name: cat || s.page, urlSafe: false };
+      c.retired = true; c.catalog = true; c.noindex = !indexRarity(rarity);
+      s.catalog.push(c);
+    }
   }
   archive.updated = NOW.toISOString();
   write(path.join(OUT, 'data/card-archive.json'), JSON.stringify(archive));
@@ -309,7 +335,12 @@ function buildShop(s, shops, sitemap) {
     write(path.join(OUT, base, 'c', c.slug, 'index.html'), cardPage(s, shops, c, updated, assetCss));
     sitemap.push([base + 'c/' + c.slug + '/', c.lastDate || TODAY, 'weekly', '0.3']);
   }
-  return { cards: all.length + s.retired.length, titles, retired: s.retired.length };
+  for (const c of (s.catalog || [])) {
+    write(path.join(OUT, base, 'c', c.slug, 'index.html'), cardPage(s, shops, c, updated, assetCss));
+    if (!c.noindex) sitemap.push([base + 'c/' + c.slug + '/', TODAY, 'monthly', '0.3']);
+  }
+  const nCat = (s.catalog || []).length;
+  return { cards: all.length + s.retired.length + nCat, titles, retired: s.retired.length + nCat };
 }
 
 function titleUrl(s, t) { return s.base + 't/' + encodeURIComponent(t.slug) + '/'; }
@@ -447,7 +478,7 @@ function cardPage(s, shops, c, updated, cssPath) {
   let moveTxt = '', badge = '';
   const R = !!c.retired;
   const lastStr = fmtPrice(c.price);
-  if (R && H && H.length) {
+  if (R && !c.catalog && H && H.length) {
     const first = H[0];
     moveTxt = `記録開始（${jdate(days[first[0]])}）から、買取表に載っていた最後の日（${jdate(c.lastDate)}）までの推移です。`;
   } else if (H && H.length && typeof c.price === 'number') {
@@ -462,7 +493,9 @@ function cardPage(s, shops, c, updated, cssPath) {
       moveTxt = `記録開始（${jdate(days[first[0]])}）の${yen(first[1])}から、現在は${yen(c.price)}（${d > 0 ? '+' : '−'}${yen(Math.abs(d))}）です。`;
     } else if (first) moveTxt = `記録開始（${jdate(days[first[0]])}）から買取価格は${yen(c.price)}で変わっていません。`;
   }
-  const desc = R
+  const desc = c.catalog
+    ? `${nameR}（${c.model}）は${t.name}のカードです。現在、${shop}の買取表には掲載していませんが、お持ちの方は店頭で査定します。秋葉原のトレカ専門店 ${shop}。`
+    : R
     ? `${nameR}（${c.model}）は現在、${shop}の買取表に掲載していません。最終買取価格は${lastStr || '—'}（${jdate(c.lastDate)}時点）。お持ちの方は店頭で査定します。買取価格の推移グラフも掲載しています。`
     : `${nameR}（${c.model}）の買取価格は${priceStr}（${jdate(updated)}時点）。${t.name}のカードです。秋葉原のトレカ専門店 ${shop}で買取中。買取価格の推移グラフも掲載しています。`;
   const chart = H && days ? historySvg(H, days, R ? undefined : c.price) : '';
@@ -470,8 +503,9 @@ function cardPage(s, shops, c, updated, cssPath) {
   const sameAll = s.data.cards[t.name] || [];
   const rel = sameAll.filter(x => x !== c && x.slug !== c.slug)
     .sort((a, b) => (typeof b.price === 'number' ? b.price : -1) - (typeof a.price === 'number' ? a.price : -1)).slice(0, 20);
-  const head = cardHead(tpl, { title, desc, url, image: c.imageUrl ? small(c.imageUrl, 600) : '', cssPath,
+  let head = cardHead(tpl, { title, desc, url, image: c.imageUrl ? small(c.imageUrl, 600) : '', cssPath,
     ld: crumbsLd([['TOP', '/'], [page, base], [t.name + ' 買取表', tUrl], [nameR, url]]) });
+  if (c.noindex) head = head.replace('</head>', '<meta name="robots" content="noindex,follow">\n</head>');
   const header = tpl.match(/<header class="g-head">[\s\S]*?<\/header>/)[0];
   const footer = tpl.match(/<footer class="g-foot"[\s\S]*?<\/footer>/)[0].replace(/<button type="button" id="installBtn">[\s\S]*?<\/button>/, '');
   const notice = (tpl.match(/<div class="notice">[\s\S]*?<ul>([\s\S]*?)<\/ul>/) || [])[1] || '';
@@ -488,7 +522,8 @@ ${header}
       <p class="cp-model">${esc(c.model)}</p>
     </div>
     <div class="cp-buy">
-      ${R ? `<div class="cp-price cp-off" id="cpBox"><span id="cpLabel">現在は買取表に掲載していません</span><b id="cpPrice">最終 ${esc(lastStr || '—')}</b><small id="cpOffNote">${jdate(c.lastDate)}時点の買取価格です。お持ちの方は店頭で査定します。</small></div>
+      ${c.catalog ? `<div class="cp-price cp-off" id="cpBox"><span id="cpLabel">現在は買取表に掲載していません</span><b id="cpPrice">店頭で査定します</b><small id="cpOffNote">お持ちの方は、店頭へお持ち込みください。買取価格をその場でお伝えします。</small></div>`
+      : R ? `<div class="cp-price cp-off" id="cpBox"><span id="cpLabel">現在は買取表に掲載していません</span><b id="cpPrice">最終 ${esc(lastStr || '—')}</b><small id="cpOffNote">${jdate(c.lastDate)}時点の買取価格です。お持ちの方は店頭で査定します。</small></div>
       <p class="cp-upd" id="cpUpd">${jdate(c.lastDate)} まで掲載</p>`
       : `<div class="cp-price" id="cpBox"><span id="cpLabel">${esc(shop)} の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
       ${badge}
@@ -506,7 +541,7 @@ ${header}
     ${c.model ? `<tr><th>型番</th><td>${esc(c.model)}</td></tr>` : ''}
     <tr><th>収録・区分</th><td><a href="${tUrl}">${esc(t.name)}</a></td></tr>
     <tr><th>買取店舗</th><td>${esc(shop)}</td></tr>
-    <tr><th>買取価格</th><td><b id="cpPrice2">${R ? '掲載なし（最終 ' + esc(lastStr || '—') + '・' + jdate(c.lastDate) + '時点）' : esc(priceStr)}</b></td></tr>
+    <tr><th>買取価格</th><td><b id="cpPrice2">${c.catalog ? '掲載なし（店頭で査定）' : R ? '掲載なし（最終 ' + esc(lastStr || '—') + '・' + jdate(c.lastDate) + '時点）' : esc(priceStr)}</b></td></tr>
   </table></section>
   <section class="cp-sec cp-chart"><h2>買取価格の推移</h2>${chart || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>
   <section class="cp-sec cp-note"><h2>買取について</h2><ul>${notice}</ul></section>
@@ -537,7 +572,7 @@ ${footer}
       document.getElementById('cpPrice2').textContent = txt;
       var box = document.getElementById('cpBox'), note = document.getElementById('cpOffNote');
       if (box && box.classList.contains('cp-off')) { box.classList.remove('cp-off'); document.getElementById('cpLabel').textContent = ${JSON.stringify(shop + ' の買取価格')}; if (note) note.remove(); }
-      if (raw.updated) document.getElementById('cpUpd').textContent = new Date(raw.updated).toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }) + ' 更新';
+      if (raw.updated && document.getElementById('cpUpd')) document.getElementById('cpUpd').textContent = new Date(raw.updated).toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }) + ' 更新';
     }).catch(function () {});
   })();
 </script>
