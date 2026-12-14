@@ -164,7 +164,7 @@ function shopConfig(dir) {
   const api = (tpl.match(/window\.__data = fetch\(window\.API_URL \+ '\?(api=[^']+)'/) || [])[1];
   const hist = (tpl.match(/fetch\(window\.API_URL \+ '\?(api=history[^']*)'/) || [])[1];
   const cfg = { dir, base: c('BASE'), shop: c('SHOP'), page: c('PAGE_NAME'), genre: c('GENRE') ?? '', api, hist, tpl,
-    game: dir.includes('ua') ? 'ユニオンアリーナ' : 'ポケカ',
+    game: dir.includes('ua') ? 'ユニアリ（ユニオンアリーナ）' : 'ポケカ', short: dir.includes('ua') ? 'ユニアリ' : (dir === 'honten/' ? '' : 'ポケカ'),
     store: dir.startsWith('honten') ? '本店' : '2号店',
     topTitle: tpl.match(/<title>([\s\S]*?)<\/title>/)[1],
     topDesc: tpl.match(/<meta name="description" content="([^"]*)">/)[1],
@@ -304,7 +304,7 @@ function buildShop(s, shops, sitemap) {
     if (!t.urlSafe || !list.length) continue;       // 英数字IDが無いタイトルは従来どおり（_redirects で表示）
     const url = titleUrl(s, t);
     const tp = list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price)[0];
-    const title = `${t.name} 買取表${genre ? '｜' + genre : ''}｜${shop}`;
+    const title = `${t.name} ${s.short ? s.short : ''}買取表${genre && genre !== s.short ? '｜' + genre : ''}｜${shop}`;
     const desc = `${t.name}${genre ? '（' + genre + '）' : ''}の最新買取価格を掲載中（${list.length}種）。` +
       (tp ? `最高買取は${tp.name}${tp.rarity ? '（' + tp.rarity + '）' : ''}の${fmtPrice(tp.price)}。` : '') +
       `秋葉原のトレカ専門店 ${shop}。カード名・型番で検索、価格順の並べ替えもできます。`;
