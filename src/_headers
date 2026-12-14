@@ -1,0 +1,13 @@
+# 読み込みを速くするための保存期間の設定（Netlify）
+# CSS は ?v=… 付きで読み込むので、中身が変わればURLも変わる → 長く保存してOK
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+# 写真・アイコン：1日保存し、その後は裏で更新を確認しながら使う
+/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/analytics.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/search.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

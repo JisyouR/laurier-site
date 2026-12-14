@@ -247,6 +247,7 @@ async function main() {
   const nArts = await buildSouba(shops, soubaList, sitemap);
   buildHome(shops, soubaList);
   build404(shops[2]);
+  buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
 
   // sitemap.xml
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -387,8 +388,12 @@ const cssWritten = new Map();
 function writeSharedCss(s) {
   const css = s.tpl.match(/<style>([\s\S]*?)<\/style>/)[1] + CARD_CSS_BASE + RANK_CSS;
   const name = '/assets/site-' + (s.dir.includes('pokeca') || s.dir === 'honten/' ? 'pk' : 'ua') + '.css';
-  if (!cssWritten.has(name)) { write(path.join(OUT, name), css); cssWritten.set(name, true); }
-  return name;
+  if (!cssWritten.has(name)) {
+    write(path.join(OUT, name), css);
+    let h = 0x811c9dc5; for (let i = 0; i < css.length; i++) { h ^= css.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    cssWritten.set(name, name + '?v=' + h.toString(36));   // 中身が変わるとURLも変わる（長く保存してもらえるように）
+  }
+  return cssWritten.get(name);
 }
 const CARD_CSS_BASE = `
 /* ===== カード個別ページ ===== */
@@ -622,6 +627,7 @@ function cardHead(tpl, { title, desc, url, image, cssPath, ld }) {
   h = h.replace(/<style>[\s\S]*?<\/style>/, `<link rel="stylesheet" href="${cssPath}">`);
   h = h.replace(/<link rel="preconnect" href="https:\/\/script\.google(usercontent)?\.com">\s*/g, '');
   h = h.replace(/<link rel="manifest"[^>]*>\s*/, '');
+  h = h.replace(/<script src="\/(analytics|search)\.js"><\/script>\s*/g, '');   // カード・ランキングのページでは使わない（読み込みを軽く）
   h = setHead(h, { title, desc, url, image: image || undefined, type: 'article' });
   h = h.replace(/<script type="application\/ld\+json" id="ldCrumbs">[\s\S]*?<\/script>/, `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
   return h + '</head>';
@@ -1056,6 +1062,47 @@ ${rk.length ? `<section class="rk-sec"><h2>作品の当たりランキング</h2
     sitemap.push([url, TODAY, 'daily', '0.5']);
   }
   return s.chara.size;
+}
+
+// ---------- 運営者情報 /about/ ----------
+const COMPANY = { name: '株式会社woorth', rep: '代表取締役 中野 泰輔', license: '東京都公安委員会 第301002416292号', tel: '080-8121-4646' };
+const STORES = [
+  { name: 'ローリエ本舗 AKIHABARA 本店', addr: '東京都千代田区外神田3-16-13 AKIHABARA KADAN 7F', street: '外神田3-16-13 AKIHABARA KADAN 7F', hours: '13:00〜20:00', x: 'laurier_akiba',
+    deal: 'ポケモンカード・PSA鑑定品・ユニオンアリーナ', links: [['ポケカ・PSA買取表', '/honten/'], ['ユニアリ買取表', '/honten/ua/']] },
+  { name: 'ローリエ本舗 AKIHABARA 2号店', addr: '東京都千代田区外神田4-9-2 千住ビル 6F', street: '外神田4-9-2 千住ビル 6F', hours: '13:00〜20:00', x: 'laurier_akiba2',
+    deal: 'ユニオンアリーナ・ポケモンカード', links: [['ユニアリ買取表', '/akiba2/ua/'], ['ユニアリ当たりランキング', '/akiba2/ua/rank/']] },
+];
+function buildAbout(s, sitemap) {
+  const url = '/about/';
+  const crumbs = [['TOP', '/'], ['運営者情報', url]];
+  const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
+  const ld = [crumbsLd(crumbs), {
+    '@context': 'https://schema.org', '@type': 'Organization', name: COMPANY.name, alternateName: 'ローリエ本舗', url: ORIGIN + '/', telephone: '+81-80-8121-4646',
+    founder: undefined, employee: { '@type': 'Person', name: '中野 泰輔', jobTitle: '代表取締役' },
+    sameAs: STORES.map(t => 'https://x.com/' + t.x),
+    subOrganization: STORES.map(t => ({ '@type': 'Store', name: t.name, telephone: '+81-80-8121-4646',
+      address: { '@type': 'PostalAddress', addressCountry: 'JP', addressRegion: '東京都', addressLocality: '千代田区', streetAddress: t.street } })) }];
+  const body = `<h1>運営者情報</h1>
+<p class="rk-meta">ローリエ本舗（秋葉原のトレーディングカード販売・買取専門店）の運営者情報です。</p>
+<section class="rk-box"><table class="cp-tbl">
+${row('屋号', 'ローリエ本舗')}
+${row('運営会社', esc(COMPANY.name))}
+${row('代表者', esc(COMPANY.rep))}
+${row('古物商許可', esc(COMPANY.license))}
+${row('電話番号', `<a href="tel:${COMPANY.tel.replace(/-/g, '')}">${esc(COMPANY.tel)}</a>`)}
+${row('事業内容', 'トレーディングカード（ユニオンアリーナ・ポケモンカード・PSA鑑定品など）の販売・買取')}
+</table></section>
+${STORES.map(t => `<section class="rk-sec"><h2>${esc(t.name)}</h2><div class="rk-box"><table class="cp-tbl">
+${row('所在地', `${esc(t.addr)}<br><a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(t.name)}" target="_blank" rel="noopener">Googleマップで見る</a>`)}
+${row('営業時間', esc(t.hours))}
+${row('取扱', esc(t.deal))}
+${row('X', `<a href="https://x.com/${t.x}" target="_blank" rel="noopener">@${t.x}</a>`)}
+</table><div class="rk-chips" style="margin-top:10px">${t.links.map(([l, u]) => `<a href="${u}">${esc(l)} ›</a>`).join('')}</div></div></section>`).join('\n')}`;
+  write(path.join(OUT, url, 'index.html'), rankShell(s, writeSharedCss(s), {
+    title: '運営者情報｜ローリエ本舗（秋葉原のトレカ販売・買取専門店）',
+    desc: `ローリエ本舗の運営者情報。運営会社：${COMPANY.name}、古物商許可：${COMPANY.license}。本店・2号店（東京都千代田区外神田）の所在地・営業時間・連絡先。`,
+    url, ld, crumbs, body }));
+  sitemap.push([url, TODAY, 'monthly', '0.4']);
 }
 
 // ---------- 404 ページ ----------
