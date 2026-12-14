@@ -948,12 +948,15 @@
   }
 
   // 検索エンジン・SNS用：ページごとにタイトル・説明・正式なURLを切り替える
+  const FIRST_PATH = location.pathname;
   function setMeta(title, desc, path) {
     document.title = title;
     const url = location.origin + path;
     const set = (sel, attr, val) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, val); };
     set('meta[name="description"]', 'content', desc);
-    set('link[rel="canonical"]', 'href', url);
+    // 2号店のページを正規にしている作品ページ（data-fixed）は、最初に開いたURLのままなら書き換えない
+    const lk = document.querySelector('link[rel="canonical"]');
+    if (!(lk && lk.dataset.fixed && path === FIRST_PATH)) set('link[rel="canonical"]', 'href', url);
     set('meta[property="og:url"]', 'content', url);
     set('meta[property="og:title"]', 'content', title);
     set('meta[property="og:description"]', 'content', desc);

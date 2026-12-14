@@ -236,6 +236,20 @@ async function main() {
       s.catalog.push(c);
     }
   }
+  // 本店と2号店で同じユニアリのカード・作品は、検索には2号店のページを出す（重複の整理）
+  {
+    const n2 = shops.find(x => x.dir === 'akiba2/ua/'), hu = shops.find(x => x.dir === 'honten/ua/');
+    if (n2 && hu) {
+      for (const c of hu.list) if (n2.byKey.has(c.slug)) c.canon = cardUrl(n2, n2.byKey.get(c.slug));
+      for (const c of hu.retired) if (n2.byKey.has(c.slug)) c.canon = cardUrl(n2, n2.byKey.get(c.slug));
+      // 2号店で掲載外・カタログのページで、本店が載せているカードは本店のページを出す
+      for (const c of n2.retired.concat(n2.catalog || [])) if (hu.byKey.has(c.slug)) c.canon = cardUrl(hu, hu.byKey.get(c.slug));
+      for (const t of hu.data.titles) {
+        const t2 = n2.data.titles.find(x => x.name === t.name && x.urlSafe && (n2.data.cards[x.name] || []).length);
+        if (t2) t.canon = titleUrl(n2, t2);
+      }
+    }
+  }
   archive.updated = NOW.toISOString();
   write(path.join(OUT, 'data/card-archive.json'), JSON.stringify(archive));
 
@@ -333,7 +347,8 @@ function buildShop(s, shops, sitemap) {
       `秋葉原のトレカ専門店 ${shop}。カード名・型番で検索、価格順の並べ替えもできます。`;
     const intro = `${shop}では、${genre ? genre + '「' + t.name + '」' : '「' + t.name + '」'}${ta.length ? '（略称：' + ta.join('・') + '）' : ''}のカードを買取しています。` +
       `このページでは${list.length}種のカードの最新買取価格を掲載中です。買取価格は相場・在庫状況・カードの状態により変わる場合があります。`;
-    let h = setHead(tpl, { title, desc, url, image: t.img || undefined });
+    let h = setHead(tpl, { title, desc, url: t.canon || url, image: t.img || undefined });
+    if (t.canon) h = h.replace(/<link rel="canonical" href="([^"]*)">/, '<link rel="canonical" href="$1" data-fixed="1">');
     h = h1ToDiv(h, '<h1 class="sr" id="topH1" data-h1>', 'title topH1');
     h = divToH1(h, '<div class="detail-title" id="detailTitle" data-h1>', t.name + ' 買取表', 'title h1');
     h = sub1(h, /<div id="topView">/, '<div id="topView" hidden>', 'title topView');
@@ -345,7 +360,7 @@ function buildShop(s, shops, sitemap) {
     h = sub1(h, /<div class="cards" id="cards"><\/div>/, `<div class="cards" id="cards">${list.map((c, i) => cardHtml(s, c, i)).join('')}</div>`, 'cards');
     h = setLd(h, 'ldCrumbs', crumbsLd([['TOP', '/'], [page, base], [t.name + ' 買取表', url]]));
     write(path.join(OUT, url, 'index.html'), h);
-    sitemap.push([url, TODAY, 'daily', '0.8']);
+    if (!t.canon) sitemap.push([url, TODAY, 'daily', '0.8']);
     titles++;
   }
 
@@ -353,15 +368,15 @@ function buildShop(s, shops, sitemap) {
   const assetCss = writeSharedCss(s);
   for (const c of all) {
     write(path.join(OUT, base, 'c', c.slug, 'index.html'), cardPage(s, shops, c, updated, assetCss));
-    sitemap.push([base + 'c/' + c.slug + '/', TODAY, 'daily', '0.5']);
+    if (!c.canon) sitemap.push([base + 'c/' + c.slug + '/', TODAY, 'daily', '0.5']);
   }
   for (const c of s.retired) {
     write(path.join(OUT, base, 'c', c.slug, 'index.html'), cardPage(s, shops, c, updated, assetCss));
-    sitemap.push([base + 'c/' + c.slug + '/', c.lastDate || TODAY, 'weekly', '0.3']);
+    if (!c.canon) sitemap.push([base + 'c/' + c.slug + '/', c.lastDate || TODAY, 'weekly', '0.3']);
   }
   for (const c of (s.catalog || [])) {
     write(path.join(OUT, base, 'c', c.slug, 'index.html'), cardPage(s, shops, c, updated, assetCss));
-    if (!c.noindex) sitemap.push([base + 'c/' + c.slug + '/', TODAY, 'monthly', '0.3']);
+    if (!c.noindex && !c.canon) sitemap.push([base + 'c/' + c.slug + '/', TODAY, 'monthly', '0.3']);
   }
   s.nRank = buildRank(s, assetCss, sitemap);
   s.nChara = buildChara(s, assetCss, sitemap);
@@ -539,7 +554,7 @@ function cardPage(s, shops, c, updated, cssPath) {
   const sameAll = s.data.cards[t.name] || [];
   const rel = sameAll.filter(x => x !== c && x.slug !== c.slug)
     .sort((a, b) => (typeof b.price === 'number' ? b.price : -1) - (typeof a.price === 'number' ? a.price : -1)).slice(0, 20);
-  let head = cardHead(tpl, { title, desc: descA, url, image: c.imageUrl ? small(c.imageUrl, 600) : '', cssPath,
+  let head = cardHead(tpl, { title, desc: descA, url: c.canon || url, image: c.imageUrl ? small(c.imageUrl, 600) : '', cssPath,
     ld: crumbsLd([['TOP', '/'], [page, base], [t.name + ' 買取表', tUrl], [nameR, url]]) });
   if (c.noindex) head = head.replace('</head>', '<meta name="robots" content="noindex,follow">\n</head>');
   const header = tpl.match(/<header class="g-head">[\s\S]*?<\/header>/)[0];
