@@ -268,7 +268,7 @@ async function main() {
     sitemap.map(([p, lm, cf, pr]) => `  <url><loc>${esc(ORIGIN + p)}</loc><lastmod>${lm}</lastmod><changefreq>${cf}</changefreq><priority>${pr}</priority></url>`).join('\n') +
     '\n</urlset>\n';
   write(path.join(OUT, 'sitemap.xml'), xml);
-  console.log(`完了：作品ページ ${nTitles}／ランキング ${shops.reduce((a, s) => a + (s.nRank || 0), 0)}／キャラ ${shops.reduce((a, s) => a + (s.nChara || 0), 0)}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
+  console.log(`完了：作品ページ ${nTitles}／ランキング ${shops.reduce((a, s) => a + (s.nRank || 0), 0)}／キャラ ${shops.reduce((a, s) => a + (s.nChara || 0), 0)}／PSA10別 ${shops.reduce((a, s) => a + (s.nPsa || 0), 0)}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
 }
 
 // ---------- 作品の略称（検索で使われる呼び方）。作品名にこの文字が含まれていれば付ける ----------
@@ -300,6 +300,7 @@ function buildShop(s, shops, sitemap) {
   const titlesWithCards = data.titles.filter(t => (data.cards[t.name] || []).length);
   rankSetup(s);
   charaSetup(s);
+  psaSetup(s);
 
   // 共通：TOPの説明文に件数と最高買取を入れる（JS が戻すときも同じ文になるように DEFAULT_DESC も書き換える）
   const topDesc = s.topDesc.replace(/。?$/, '。') + (all.length ? `掲載${all.length.toLocaleString('ja-JP')}種${top ? `・最高買取${yen(top.price)}（${top.name}）` : ''}。` : '');
@@ -316,8 +317,9 @@ function buildShop(s, shops, sitemap) {
   topHtml = sub1(topHtml, /<div class="grid" id="titles"><\/div>/, `<div class="grid" id="titles">${data.titles.map((t, i) =>
     `<a class="card" href="${esc(titleUrl(s, t))}"><div class="thumb">${t.img ? `<img src="${esc(small(t.img, 480))}" alt="${esc(t.name)}"${i < 6 ? '' : ' loading="lazy"'} decoding="async">` : ''}</div><div class="name"><span class="t">${esc(t.name)}</span></div></a>`).join('')}</div>` +
     hotSection(s, priced.slice(0, 20), `高額買取カード TOP${Math.min(20, priced.length)}`, base + 'changes/', '値上がり・値下がりを見る ›'), 'titles grid');
+  if (!all.length) topHtml = topHtml.replace('</head>', '<meta name="robots" content="noindex,follow">\n</head>');   // 掲載0件の買取表は検索に出さない
   write(path.join(OUT, s.dir, 'index.html'), topHtml);
-  sitemap.push([base, TODAY, 'daily', '0.9']);
+  if (all.length) sitemap.push([base, TODAY, 'daily', '0.9']);
 
   // ---- 価格変動 ----
   {
@@ -329,8 +331,9 @@ function buildShop(s, shops, sitemap) {
     h = sub1(h, /<div id="topView">/, '<div id="topView" hidden>', 'changes topView');
     h = sub1(h, /<div id="changesView" hidden>/, '<div id="changesView">', 'changes view');
     h = setLd(h, 'ldCrumbs', crumbsLd([['TOP', '/'], [page, base], ['価格変動', base + 'changes/']]));
+    if (!all.length) h = h.replace('</head>', '<meta name="robots" content="noindex,follow">\n</head>');
     write(path.join(OUT, s.dir, 'changes/index.html'), h);
-    sitemap.push([base + 'changes/', TODAY, 'daily', '0.6']);
+    if (all.length) sitemap.push([base + 'changes/', TODAY, 'daily', '0.6']);
   }
 
   // ---- 作品ページ ----
@@ -380,6 +383,7 @@ function buildShop(s, shops, sitemap) {
   }
   s.nRank = buildRank(s, assetCss, sitemap);
   s.nChara = buildChara(s, assetCss, sitemap);
+  s.nPsa = buildPsa(s, assetCss, sitemap);
   const nCat = (s.catalog || []).length;
   return { cards: all.length + s.retired.length + nCat, titles, retired: s.retired.length + nCat };
 }
@@ -523,7 +527,9 @@ function cardPage(s, shops, c, updated, cssPath) {
   const isUa = s.dir.includes('ua');
   const als = isUa ? aliasesOf(c) : [];
   const ch = charaOf(s, c);
-  const title = `${isUa ? titleName(c) : nameR} ${c.model} 買取価格｜${s.game}｜${shop}`;
+  const isPsa = /PSA/.test(t.name);
+  const pg = psaOf(s, c);
+  const title = `${isUa ? titleName(c) : nameR} ${c.model}${isPsa ? ' PSA10' : ''} 買取価格｜${s.game}｜${shop}`;
   const H = s.histData && s.histData.cards && s.histData.cards[keyOf(c)];
   const days = s.histData && s.histData.days;
   let moveTxt = '', badge = '';
@@ -585,7 +591,7 @@ ${header}
       <a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表を見る<small>全${sameAll.length}種のカードを掲載</small></span><span aria-hidden="true">›</span></a>
     </div>
   </div>
-  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>${rankUrl(s, t) ? `<a class="cp-rkl" href="${rankUrl(s, t)}">${esc(t.name)}の当たりランキングを見る ›</a>` : ''}${ch ? `<a class="cp-rkl" href="${ch.url}">${esc(ch.name)}のカードをすべて見る（全${ch.cards.length}種）›</a>` : ''}
+  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>${rankUrl(s, t) ? `<a class="cp-rkl" href="${rankUrl(s, t)}">${esc(t.name)}の当たりランキングを見る ›</a>` : ''}${ch ? `<a class="cp-rkl" href="${ch.url}">${esc(ch.name)}のカードをすべて見る（全${ch.cards.length}種）›</a>` : ''}${s.psa && isPsa ? `<a class="cp-rkl" href="${base}psa10/">PSA10 高額買取ランキングを見る ›</a>` : ''}${pg.map(g => `<a class="cp-rkl" href="${g.url}">${esc(g.key)}のPSA10買取価格をすべて見る（全${g.cards.length}種）›</a>`).join('')}
     <div class="cp-strip">${rel.map(x => `<a href="${cardUrl(s, x)}"><span class="im">${x.imageUrl ? `<img src="${esc(small(x.imageUrl, 200))}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : ''}</span>` +
       `<span class="n">${esc(x.name)}${x.rarity ? '（' + esc(x.rarity) + '）' : ''}</span><b>${esc(fmtPrice(x.price) || '要問い合わせ')}</b></a>`).join('')}` +
       `<a class="all" href="${tUrl}"><span>${esc(t.name)}</span><b>全${sameAll.length}種を見る ›</b></a></div></section>` : ''}
@@ -593,6 +599,8 @@ ${header}
     <tr><th>カード名</th><td>${esc(c.name)}</td></tr>
     ${als.length ? `<tr><th>別の呼び方</th><td>${als.map(esc).join('／')}</td></tr>` : ''}
     ${ch ? `<tr><th>キャラ</th><td><a href="${ch.url}">${esc(ch.name)}のカード一覧（全${ch.cards.length}種）</a></td></tr>` : ''}
+    ${pg.length ? `<tr><th>キャラ・ポケモン</th><td>${pg.map(g => `<a href="${g.url}">${esc(g.key)}のPSA10一覧</a>`).join('／')}</td></tr>` : ''}
+    ${isPsa ? '<tr><th>状態</th><td>PSA10（鑑定品）</td></tr>' : ''}
     ${c.rarity ? `<tr><th>レアリティ</th><td>${esc(c.rarity)}</td></tr>` : ''}
     ${c.model ? `<tr><th>型番</th><td>${esc(c.model)}</td></tr>` : ''}
     <tr><th>収録・区分</th><td><a href="${tUrl}">${esc(isUa ? withAlias(t.name) : t.name)}</a></td></tr>
@@ -748,7 +756,7 @@ function buildHome(shops, souba) {
     const list = priced(s).slice(0, 5);
     return `<div id="${id}"${hidden ? ' hidden' : ''}><ol class="hs-rank">${list.map((c, i) => `<li><span class="no">${i + 1}</span>` +
       `${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<img alt="">'}` +
-      `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span><span class="m">${esc(c.title.name)}｜${esc(c.model)}</span>${shopTag(s)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol>${s && s.rank && s.rank.size ? `<a class="hs-more" href="${s.base}rank/">作品別の当たりランキングを見る ›</a>` : ''}</div>`;
+      `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span><span class="m">${esc(c.title.name)}｜${esc(c.model)}</span>${shopTag(s)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol>${s && s.rank && s.rank.size ? `<a class="hs-more" href="${s.base}rank/">作品別の当たりランキングを見る ›</a>` : s && s.psa ? `<a class="hs-more" href="${s.base}psa10/">PSA10 高額買取ランキングを見る ›</a>` : ''}</div>`;
   };
   if (nigoUa || honPk) {
     out += `<section class="hs" aria-labelledby="hs-rank"><div class="hs-h"><h2 id="hs-rank">高額買取ランキング</h2></div><div class="hs-box">` +
@@ -775,7 +783,8 @@ function buildHome(shops, souba) {
 
 // ---------- 作品別 当たり・高額カードランキング（2号店ユニアリ） ----------
 // /akiba2/ua/rank/ … 作品の一覧　/akiba2/ua/rank/{作品ID}/ … 作品ごとのランキング
-const OG_RANK = ORIGIN + '/assets/og-rank-ua.jpg';   // 共有したときの画像（1200×630）
+const OG_RANK = ORIGIN + '/assets/og-rank-ua.jpg';
+const OG_RANK_PK = ORIGIN + '/img/ogp.jpg';   // 共有したときの画像（1200×630）
 const RANK_MIN = 3;   // 価格の付いたカードがこれ未満の作品はページを作らない（中身が薄いため）
 const isAP = r => /^AP/.test(String(r || ''));
 const byPrice = (a, b) => (b.price - a.price) || String(a.model).localeCompare(String(b.model));
@@ -1120,6 +1129,102 @@ ${row('X', `<a href="https://x.com/${t.x}" target="_blank" rel="noopener">@${t.x
     desc: `ローリエ本舗の運営者情報。運営会社：${COMPANY.name}、古物商許可：${COMPANY.license}。本店・2号店（東京都千代田区外神田）の所在地・営業時間・連絡先。`,
     url, ld, crumbs, body }));
   sitemap.push([url, TODAY, 'monthly', '0.4']);
+}
+
+// ---------- 本店：PSA10 高額買取ランキング /honten/psa10/ とキャラ・ポケモン別 /honten/psa10/{ID}/ ----------
+const PSA_SUFFIX = /(ex|EX|GX|VMAX|Vmax|VSTAR|Vstar|vstar|V)$/;
+function psaKeys(name) {
+  let n = String(name || '').replace(/[\s　]+/g, '').replace(/[(（][^)）]*[)）]$/, '');
+  const out = new Set();
+  const m = n.match(/^(.+?)の(.+)$/);
+  const parts = [];
+  if (m) { out.add(m[1]); if (PSA_SUFFIX.test(m[2])) parts.push(m[2]); }   // 「ルチアのアピール」→ルチア、「リーリエのピッピex」→リーリエ・ピッピ
+  else parts.push(n);
+  for (const p of parts.join('&').split('&')) {
+    const b = p.replace(/^お誕生日/, '').replace(/^メガ/, '').replace(/^M(?=[゠-ヿ])/, '').replace(PSA_SUFFIX, '').replace(/[XY]$/, '').replace(/マスターボール$/, '');
+    if (b) out.add(b);
+  }
+  return [...out];
+}
+const isPsaShop = s => s.dir === 'honten/' && s.data.titles.some(t => /PSA/.test(t.name));
+function psaSetup(s) {
+  if (!isPsaShop(s)) return;
+  const g = new Map();
+  for (const c of s.list) {
+    if (!/PSA/.test(c.title.name)) continue;
+    for (const k of psaKeys(c.name)) { if (!g.has(k)) g.set(k, []); g.get(k).push(c); }
+  }
+  s.psa = new Map();
+  for (const [k, cs] of g) {
+    if (cs.length < 2) continue;
+    let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    s.psa.set(k, { key: k, cards: cs, url: s.base + 'psa10/' + h.toString(36) + '/' });
+  }
+}
+const psaOf = (s, c) => s.psa ? psaKeys(c.name).map(k => s.psa.get(k)).filter(Boolean) : [];
+function buildPsa(s, cssPath, sitemap) {
+  if (!s.psa) return 0;
+  const { base, shop } = s;
+  const upd = mdj(TODAY);
+  const all = s.list.filter(c => /PSA/.test(c.title.name) && typeof c.price === 'number' && c.price > 0).sort(byPrice);
+  if (!all.length) return 0;
+  const hub = base + 'psa10/';
+  const li = (c, no) => `<li><a href="${cardUrl(s, c)}">${no ? `<span class="no">${no}</span>` : ''}${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<span class="ph"></span>'}` +
+    `<span class="tx"><span>${esc(c.name)} PSA10</span><small>${esc(c.model)}</small></span><b>${esc(yen(c.price))}</b></a></li>`;
+  const groups = [...s.psa.values()].map(g => ({ ...g, hi: Math.max(...g.cards.map(c => c.price || 0)) })).sort((a, b) => b.hi - a.hi);
+  const chips = groups.map(g => `<a href="${g.url}">${esc(g.key)}（${g.cards.length}）</a>`).join('');
+  const faqCommon = ['PSA10以外の鑑定品や、鑑定に出していないカードも買取できますか？', '店頭で査定します。買取価格はカードの状態・在庫状況・相場により変わる場合があります。'];
+  const ctaTop = `<a class="cp-cta" href="${base}"><span>本店のポケカ買取表を見る<small>秋葉原 ローリエ本舗 AKIHABARA 本店</small></span><span aria-hidden="true">›</span></a>`;
+  // ---- ランキング（一覧） ----
+  {
+    const best = all[0];
+    const faq = [[`PSA10でいちばん高く買取しているカードは？`, `${best.name}（${best.model}）で、${shop}の買取価格は${yen(best.price)}です（${upd}時点）。`], faqCommon];
+    const crumbs = [['TOP', '/'], [s.page, base], ['PSA10 高額買取ランキング', hub]];
+    const body = `<span class="rk-badge">ポケカ・${esc(s.store)}の買取価格</span>
+<h1>ポケカ PSA10 高額買取ランキング</h1>
+<p class="rk-meta">${upd}更新・${all.length}種・毎日自動で更新</p>
+<section class="rk-box"><h2>秋葉原でポケカのPSA10を売るなら</h2><ul>
+<li>${esc(shop)}が買取しているPSA10のポケモンカードを、買取価格の高い順にまとめています。</li>
+<li>1位は<b>${esc(best.name)}</b>（${esc(best.model)}）の <b>${esc(yen(best.price))}</b>。</li>
+<li>ルチア・マリィ・リーリエなどのキャラやポケモンごとの一覧は<a href="#psaG">こちら</a>。</li></ul></section>
+<section class="rk-sec"><h2>PSA10 買取価格 TOP10</h2>${rankBlock(s, all, 'psaTop', false).replace(/<\/span><span class="r"><\/span>/g, '</span><span class="r">PSA10</span>')}</section>
+${all.length > 10 ? `<section class="rk-sec"><h2>11位以下のPSA10 買取価格</h2><ol class="rk-list" start="11">${all.slice(10).map((c, i) => li(c, i + 11)).join('')}</ol></section>` : ''}
+<section class="rk-sec" id="psaG"><h2>キャラ・ポケモン別のPSA10買取価格</h2><div class="rk-chips">${chips}</div></section>
+<section class="rk-sec"><h2>よくある質問</h2><dl class="rk-box rk-faq">${faq.map(([q, a]) => `<dt>Q. ${esc(q)}</dt><dd>A. ${esc(a)}</dd>`).join('')}</dl></section>
+${ctaTop}`;
+    write(path.join(OUT, hub, 'index.html'), rankShell(s, cssPath, {
+      title: `ポケカ PSA10 高額買取ランキング【${upd}更新】｜秋葉原 ${shop}`,
+      desc: `秋葉原でポケカ（ポケモンカード）のPSA10を売るなら${shop}。PSA10の買取価格を高い順に${all.length}種掲載。1位は${best.name}の${yen(best.price)}。ルチア・マリィ・リーリエなどキャラ別の一覧も。毎日更新。`,
+      url: hub, image: OG_RANK_PK, crumbs, body,
+      ld: [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'ItemList', name: 'ポケカ PSA10 高額買取ランキング', itemListElement: all.slice(0, 20).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name + ' PSA10', url: ORIGIN + cardUrl(s, c) })) },
+        { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] }));
+    sitemap.push([hub, TODAY, 'daily', '0.8']);
+  }
+  // ---- キャラ・ポケモン別 ----
+  for (const g of groups) {
+    const cs = g.cards.slice().sort(byPrice), best = cs[0];
+    const faq = [[`${g.key}のPSA10でいちばん高いカードは？`, `${best.name}（${best.model}）で、${shop}の買取価格は${yen(best.price)}です（${upd}時点）。`], faqCommon];
+    const crumbs = [['TOP', '/'], [s.page, base], ['PSA10 高額買取ランキング', hub], [g.key + ' PSA10', g.url]];
+    const others = groups.filter(x => x !== g).slice(0, 12).map(x => `<a href="${x.url}">${esc(x.key)}</a>`).join('');
+    const body = `<span class="rk-badge">ポケカ・${esc(s.store)}の買取価格</span>
+<h1>${esc(g.key)} PSA10 買取価格一覧（ポケカ）</h1>
+<p class="rk-meta">${upd}更新・全${cs.length}種・毎日自動で更新</p>
+<section class="rk-box"><h2>${esc(g.key)}のPSA10 買取価格まとめ</h2><ul>
+<li>いちばん高いのは<b>${esc(best.name)}</b>（${esc(best.model)}）で <b>${esc(yen(best.price))}</b></li>
+<li>${esc(shop)}（秋葉原）で買取している${esc(g.key)}のPSA10は全${cs.length}種です</li></ul></section>
+<section class="rk-sec"><h2>${esc(g.key)} PSA10 買取価格の高い順</h2><ul class="rk-list">${cs.map(c => li(c)).join('')}</ul><p class="rk-hint">カードを押すと価格の推移が見られます。</p></section>
+<section class="rk-sec"><h2>よくある質問</h2><dl class="rk-box rk-faq">${faq.map(([q, a]) => `<dt>Q. ${esc(q)}</dt><dd>A. ${esc(a)}</dd>`).join('')}</dl></section>
+<section class="rk-sec"><h2>ほかのキャラ・ポケモンのPSA10</h2><div class="rk-chips">${others}<a class="all" href="${hub}">PSA10 ランキング ›</a></div></section>
+${ctaTop}`;
+    write(path.join(OUT, g.url, 'index.html'), rankShell(s, cssPath, {
+      title: `${g.key} PSA10 買取価格一覧【ポケカ】全${cs.length}種｜秋葉原 ${shop}`,
+      desc: `${g.key}のPSA10（ポケモンカード）の買取価格一覧（全${cs.length}種）。最高は${best.name}（${best.model}）の${yen(best.price)}。秋葉原の${shop}の買取価格を毎日更新。`,
+      url: g.url, image: best.imageUrl || undefined, crumbs, body,
+      ld: [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'ItemList', name: `${g.key} PSA10 買取価格一覧`, itemListElement: cs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name + ' PSA10', url: ORIGIN + cardUrl(s, c) })) },
+        { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] }));
+    sitemap.push([g.url, TODAY, 'daily', '0.6']);
+  }
+  return groups.length;
 }
 
 // ---------- 404 ページ ----------
