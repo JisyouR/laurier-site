@@ -732,7 +732,7 @@ function buildHome(shops, souba) {
   const shopTag = s => `<span class="hs-shop ${s.store === '本店' ? 'h' : 'n'}">${s.store}</span>`;
   const nameR = c => esc(c.name) + (c.rarity ? '（' + esc(c.rarity) + '）' : '');
   const priced = s => s ? s.list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price) : [];
-  let out = `<a class="hs-kt" href="/kaitori/"><span><small>はじめての方へ</small><b>買取の流れ・必要なもの</b></span><em>本人確認書類・未成年の方・お支払い ›</em></a>`;
+  let out = `<a class="hs-kt" href="/kaitori/"><span><small>はじめての方へ</small><b>買取の流れ・必要なもの</b><em>本人確認書類・未成年の方・お支払い方法</em></span><i aria-hidden="true">›</i></a>`;
 
   // 1) 今週の値上がりカード（相場まとめの最新の週から）：ユニオンアリーナ／ポケカのタブ
   const lat = (souba && souba.latest) || {};
