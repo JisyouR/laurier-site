@@ -187,6 +187,8 @@ async function main() {
   }));
   const soubaList = await getJSON('api=souba').catch(e => { console.warn('  相場まとめ一覧なし：', e.message); return null; });
   // ユニアリの全カード（master）。取れなければ、マスターだけのカードのページは今回は作らない
+  // 郵送買取に出すカード（スプシ「郵送買取」）。取れなければ2号店の買取表と同じカードを出す
+  const yusoData = await getJSON('api=yuso').catch(e => { console.warn('  郵送買取シートなし：', e.message); return null; });
   const masterData = await getJSON('api=master').catch(e => { console.warn('  master なし：', e.message); return null; });
 
   const sitemap = [];   // [path, lastmod, changefreq, priority]
@@ -263,7 +265,7 @@ async function main() {
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
-  buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
+  buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData);
 
   // sitemap.xml
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -1308,12 +1310,21 @@ const YUSO_FAQ = [
   ['未成年でも申し込めますか？', '18歳未満の方・高校在学中の方は、保護者の同意書を同封してください。保護者の方へお電話で確認し、確認が取れない場合は買取をお断りします。'],
   ['ポケカやPSAも郵送で売れますか？', '郵送買取はユニオンアリーナ（ユニアリ）のみです。ポケカ・PSA10は店頭でお買取りします。'],
 ];
-function buildYuso(s, sitemap) {
+function buildYuso(s, sitemap, yd) {
   if (!s) return;
   const url = '/yuso/';
-  const rows = s.list.filter(c => typeof c.price === 'number' && c.price > 0)
-    .map(c => [c.slug, c.name, c.rarity || '', c.model || '', c.title.name, c.price, c.imageUrl ? small(c.imageUrl, 160) : '']);
-  write(path.join(OUT, 'data', 'ua2-buy.json'), JSON.stringify({ updated: TODAY, titles: s.data.titles.map(t => t.name).filter(n => rows.some(r => r[4] === n)), aliases: Object.fromEntries(s.data.titles.map(t => [t.name, titleAliases(t.name).join(' ')]).filter(x => x[1])), rows }));
+  let pick = s.list.filter(c => typeof c.price === 'number' && c.price > 0).map(c => [c, c.price]);
+  if (yd && Array.isArray(yd.cards) && yd.cards.length) {
+    const byId = new Map();
+    for (const c of s.list.concat(s.retired || [], s.catalog || [])) if (c.id != null && !byId.has(c.id)) byId.set(c.id, c);
+    const got = yd.cards.map(([id, p]) => [byId.get(id), p]).filter(([c, p]) => c && typeof p === 'number' && p > 0);
+    console.log(`  郵送買取：シートのカード ${got.length}枚（見つからないID ${yd.cards.length - got.length}件）`);
+    if (got.length) pick = got;
+  } else console.log('  郵送買取：シートがないので2号店の買取表と同じカードを出します');
+  const order = new Map(s.data.titles.map((t, i) => [t.name, i]));
+  pick.sort((a, b) => (order.get(a[0].title.name) ?? 1e9) - (order.get(b[0].title.name) ?? 1e9) || b[1] - a[1]);
+  const rows = pick.map(([c, p]) => [c.slug, c.name, c.rarity || '', c.model || '', c.title.name, p, c.imageUrl ? small(c.imageUrl, 160) : '']);
+  write(path.join(OUT, 'data', 'ua2-buy.json'), JSON.stringify({ updated: TODAY, titles: [...new Set(s.data.titles.map(t => t.name).filter(n => rows.some(r => r[4] === n)).concat(rows.map(r => r[4])))], aliases: Object.fromEntries(s.data.titles.map(t => [t.name, titleAliases(t.name).join(' ')]).filter(x => x[1])), rows }));
   const card = 'background:#fff;border-radius:18px;box-shadow:0 4px 16px rgba(80,50,160,.08)';
   const sim = `<section id="ys-sim" style="margin:28px 12px 0;display:flex;flex-direction:column;gap:12px;scroll-margin-top:12px">
     <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:900;color:#6d4fc2;letter-spacing:.15em">SIMULATOR</span><h2 style="margin:0;font-size:20px">送るカードを選んで、買取金額をチェック</h2></div>
@@ -1325,7 +1336,7 @@ function buildYuso(s, sitemap) {
       <div id="ysF" class="ys-f" role="group" aria-label="レアリティで絞り込み"></div>
       <div id="ysRes" class="ys-grid"><p class="ys-note" style="grid-column:1/-1;padding:6px 0">カード名を入力するか、作品を選ぶとカードが表示されます。</p></div>
       <button type="button" id="ysMore" class="ys-btn" style="background:#fff;color:#2f63b8;border:1.5px solid #d6dff0;display:none">もっと見る</button>
-      <span class="ys-note">2号店のユニアリ買取表（${mdj(TODAY)}更新）から選べます</span>
+      <span class="ys-note">郵送買取の対象カード（${mdj(TODAY)}更新）から選べます</span>
     </div>
     <div style="${card};padding:14px;display:flex;flex-direction:column;gap:4px;border-top:5px solid #2f63b8">
       <b style="font-size:14px">買取リスト（<span id="ysCnt">0</span>枚）</b>
