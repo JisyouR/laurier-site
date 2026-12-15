@@ -263,6 +263,7 @@ async function main() {
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
+  buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
 
   // sitemap.xml
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -1292,6 +1293,145 @@ ${body}
   html = html.replace('<main class="rk">', '<main class="rk kt">');
   write(path.join(OUT, url, 'index.html'), html);
   sitemap.push([url, TODAY, 'monthly', '0.8']);
+}
+
+// ---------- ユニアリ郵送買取 /yuso/（本文は tools/yuso-body.html）。カードを選ぶと金額の目安→XのDMで申し込み ----------
+const X_DM_ID = '2004055183526080512';   // @laurier_akiba2 の数字ID
+const YUSO_FAQ = [
+  ['どの日の買取価格になりますか？', 'お申し込み日の買取価格で買い取ります（お申し込みの翌日までに到着したものに限ります）。翌日より後に到着した場合は、到着日の買取価格になります。'],
+  ['送料はかかりますか？', '送料はお客様のご負担です。'],
+  ['査定結果はいつ分かりますか？', '到着から3営業日以内に、XのDMでお知らせします。'],
+  ['いつ振り込まれますか？', '査定結果をご承諾いただいてから4営業日以内に、ご本人名義の口座へお振込します。'],
+  ['査定額に納得できなかったら？', 'キャンセルできます。返送料はお客様のご負担です。'],
+  ['免許証のコピーではだめですか？', '郵送買取では、古物営業法にもとづき、住民票の写し・住民票記載事項証明書・戸籍謄本や抄本・印鑑登録証明書など、市区町村の窓口で発行された証明書の原本が必要です。コピーは使えません。代金は証明書と同じご本人名義の口座にお振込します。'],
+  ['未成年でも申し込めますか？', '18歳未満の方・高校在学中の方は、保護者の同意書を同封してください。保護者の方へお電話で確認し、確認が取れない場合は買取をお断りします。'],
+  ['ポケカやPSAも郵送で売れますか？', '郵送買取はユニオンアリーナ（ユニアリ）のみです。ポケカ・PSA10は店頭でお買取りします。'],
+];
+function buildYuso(s, sitemap) {
+  if (!s) return;
+  const url = '/yuso/';
+  const rows = s.list.filter(c => typeof c.price === 'number' && c.price > 0)
+    .map(c => [c.slug, c.name, c.rarity || '', c.model || '', c.title.name, c.price]);
+  write(path.join(OUT, 'data', 'ua2-buy.json'), JSON.stringify({ updated: TODAY, aliases: Object.fromEntries(s.data.titles.map(t => [t.name, titleAliases(t.name).join(' ')]).filter(x => x[1])), rows }));
+  const card = 'background:#fff;border-radius:18px;box-shadow:0 4px 16px rgba(80,50,160,.08)';
+  const sim = `<section id="ys-sim" style="margin:28px 12px 0;display:flex;flex-direction:column;gap:12px;scroll-margin-top:12px">
+    <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:900;color:#6d4fc2;letter-spacing:.15em">SIMULATOR</span><h2 style="margin:0;font-size:20px">送るカードを選んで、買取金額をチェック</h2></div>
+    <div style="${card};padding:14px;display:flex;flex-direction:column;gap:8px">
+      <input id="ysQ" type="search" placeholder="🔍 カード名・型番・作品名で検索" autocomplete="off" style="height:46px;border:1.5px solid #d6dff0;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit">
+      <span class="ys-note">2号店のユニアリ買取表（${mdj(TODAY)}更新・${rows.length.toLocaleString()}種）から探せます</span>
+      <div id="ysRes"></div>
+    </div>
+    <div style="${card};padding:14px;display:flex;flex-direction:column;gap:4px;border-top:5px solid #2f63b8">
+      <b style="font-size:14px">買取リスト（<span id="ysCnt">0</span>枚）</b>
+      <div id="ysCart"><p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上の検索から「＋」で追加してください。</p></div>
+      <label class="ys-note" style="display:flex;align-items:center;gap:8px;margin-top:6px">リスト外のカード（ノーマルなど）<input id="ysExtra" type="number" min="0" inputmode="numeric" placeholder="0" style="width:80px;height:36px;border:1.5px solid #d6dff0;border-radius:8px;padding:0 8px;font-size:15px">枚</label>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:10px;border-top:2px dashed #d6dff0"><b style="font-size:13px">買取金額の目安（合計）</b><b id="ysTotal" style="font-size:24px;color:#dc2626">¥0</b></div>
+      <span class="ys-note">※カードの状態によって減額になる場合があります。実際の買取金額は、届いたカードを査定して決まります。<br>※お申し込み日の買取価格を適用します（お申し込みの翌日までに到着したものに限ります）。</span>
+      <button type="button" id="ysDm" class="ys-btn" style="background:#000;color:#fff;margin-top:8px">𝕏 XのDMでこのリストを送る ›</button>
+      <button type="button" id="ysCopy" class="ys-btn" style="background:#fff;color:#1f1d2e;border:1.5px solid #d6dff0">📋 リストをコピー</button>
+      <span id="ysMsg" class="ys-note" role="status" style="text-align:center;min-height:1.2em"></span>
+    </div>
+  </section>`;
+  const dm = `<section style="margin:28px 12px 0;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:900;color:#6d4fc2;letter-spacing:.15em">X（旧Twitter）DM</span><h2 style="margin:0;font-size:20px">申し込み・連絡はXのDMで</h2></div>
+    <div style="${card};padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;gap:12px;align-items:center"><img src="/img/mascot-honten.png" alt="" style="flex:none;width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #e5e7eb"><span style="font-size:12.5px;line-height:1.7;color:#5b5675"><b style="color:#1f1d2e;font-size:14px">① 2号店のXからDM</b><br>ローリエ本舗 AKIHABARA 2号店<br><b style="color:#000">𝕏 @laurier_akiba2</b></span></div>
+      <a href="https://x.com/laurier_akiba2" target="_blank" rel="noopener" class="ys-btn" style="background:#000;color:#fff">𝕏 @laurier_akiba2 を開く</a>
+      <span style="font-size:12.5px;line-height:1.75;color:#5b5675"><b style="color:#1f1d2e;font-size:14px">② 選んだカードをDMで送る</b><br>上の「XのDMでこのリストを送る」を押すと、選んだカードと金額が入った状態でDMが開きます。うまく入らないときは「リストをコピー」してDMに貼り付けてください。お店から<b>申込番号</b>をお返事します。</span>
+      <span style="font-size:12.5px;line-height:1.75;color:#5b5675"><b style="color:#1f1d2e;font-size:14px">③ 申込書を印刷して同封</b><br>申込書にご住所・お名前・生年月日・ご職業・振込先口座（ご本人名義）を書いて、カード・証明書（原本）と一緒に送ってください。</span>
+      <a href="/docs/yuso-moushikomisho.pdf" target="_blank" rel="noopener" class="ys-btn" style="background:#fff;color:#1f1d2e;border:1.5px solid #d6dff0">⬇ 申込書をダウンロード（PDF）</a>
+    </div>
+  </section>`;
+  const faq = `<div style="${card};overflow:hidden">${YUSO_FAQ.map(([q, a], i) => `<details class="kt-q"${i === 0 ? ' open' : ''}><summary><b><span style="color:#6d4fc2">Q.</span> ${esc(q)}</b><i aria-hidden="true"></i></summary><p><b style="color:#6d4fc2">A.</b> ${esc(a)}</p></details>`).join('')}</div>`;
+  let body = read(path.join('tools', 'yuso-body.html')).replace('<!--SIM-->', sim).replace('<!--DM-->', dm).replace('<!--FAQ-->', faq);
+  body = `<style>
+.rk.kt { padding: 0 0 40px; max-width: 520px; }
+.ys-note { font-size: 11px; color: #5b5675; line-height: 1.6; }
+.ys-btn { display: block; width: 100%; text-align: center; border: 0; border-radius: 12px; padding: 13px 0; font-size: 14px; font-weight: 900; font-family: inherit; cursor: pointer; text-decoration: none; }
+.ys-r { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eef2f9; }
+.ys-r .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ys-r .tx b { font-size: 13px; overflow-wrap: anywhere; } .ys-r .tx small { font-size: 10.5px; color: #5b5675; overflow-wrap: anywhere; }
+.ys-r .pr { font-size: 13.5px; color: #dc2626; font-weight: 900; white-space: nowrap; }
+.ys-add { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 0; background: #2f63b8; color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; }
+.ys-add.on { background: #e7f0ff; color: #2f63b8; }
+.ys-q { display: flex; align-items: center; border: 1.5px solid #d6dff0; border-radius: 10px; overflow: hidden; }
+.ys-q button { width: 30px; height: 30px; border: 0; background: #fff; color: #2f63b8; font-size: 16px; font-weight: 900; cursor: pointer; }
+.ys-q b { width: 26px; text-align: center; font-size: 13px; }
+.ys-sub { width: 78px; text-align: right; font-size: 13px; font-weight: 900; }
+.kt-q { border-top: 1px solid #efeaf9; } .kt-q:first-child { border-top: 0; }
+.kt-q summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; }
+.kt-q summary::-webkit-details-marker { display: none; }
+.kt-q summary i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f3effc; position: relative; }
+.kt-q summary i::before, .kt-q summary i::after { content: ""; position: absolute; left: 7px; top: 11px; width: 10px; height: 2px; background: #6d4fc2; }
+.kt-q summary i::after { transform: rotate(90deg); } .kt-q[open] summary i::after { display: none; }
+.kt-q p { margin: 0 16px 14px; font-size: 12.5px; line-height: 1.8; color: #5b5675; background: #faf8ff; border-radius: 10px; padding: 10px 12px; }
+</style>
+<div style="background:#f2f5fc;color:#1f1d2e;display:flex;flex-direction:column;padding-top:4px">
+${body}
+</div>`;
+  const js = `(function () {
+  var DM = ${JSON.stringify(X_DM_ID)}, KEY = 'ys-cart', data = null, byId = {}, aliases = {}, cart = {};
+  try { cart = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  var yen = function (n) { return '¥' + Math.round(n).toLocaleString('ja-JP'); };
+  var esc = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var norm = function (v) { return String(v || '').toLowerCase().normalize('NFKC').replace(/[\\u3041-\\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); }).replace(/[\\s・　]/g, ''); };
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} }
+  function load(cb) {
+    if (data) return cb();
+    fetch('/data/ua2-buy.json').then(function (r) { return r.json(); }).then(function (j) {
+      aliases = j.aliases || {}; data = j.rows.map(function (r) { var o = { id: r[0], name: r[1], rar: r[2], model: r[3], title: r[4], price: r[5] }; o.key = norm(o.name + o.rar + o.model + o.title + (aliases[o.title] || '')); byId[o.id] = o; return o; });
+      Object.keys(cart).forEach(function (k) { if (!byId[k]) delete cart[k]; }); cb();
+    }).catch(function () { $('ysRes').innerHTML = '<p class="ys-note">買取表を読み込めませんでした。時間をおいて再度お試しください。</p>'; });
+  }
+  function search() {
+    var q = norm($('ysQ').value);
+    if (!q) { $('ysRes').innerHTML = ''; return; }
+    var hit = data.filter(function (o) { return o.key.indexOf(q) >= 0; }).sort(function (a, b) { return b.price - a.price; }).slice(0, 30);
+    $('ysRes').innerHTML = hit.length ? hit.map(function (o) {
+      var on = cart[o.id] > 0;
+      return '<div class="ys-r"><span class="tx"><b>' + esc(o.name) + '（' + esc(o.rar) + '）</b><small>' + esc(o.title) + '｜' + esc(o.model) + '</small></span><span class="pr">' + yen(o.price) + '</span><button type="button" class="ys-add' + (on ? ' on' : '') + '" data-add="' + esc(o.id) + '" aria-label="' + esc(o.name) + 'を買取リストに追加">' + (on ? '✓' : '＋') + '</button></div>';
+    }).join('') : '<p class="ys-note" style="padding:8px 0">見つかりませんでした。買取表に載っていないカードは「リスト外のカード」に枚数を入れてください。</p>';
+  }
+  function render() {
+    var ids = Object.keys(cart).filter(function (k) { return cart[k] > 0 && byId[k]; }), n = 0, t = 0;
+    $('ysCart').innerHTML = ids.length ? ids.map(function (k) { var o = byId[k], q = cart[k]; n += q; t += o.price * q;
+      return '<div class="ys-r"><span class="tx"><b>' + esc(o.name) + '（' + esc(o.rar) + '）</b><small>' + esc(o.title) + '・1枚 ' + yen(o.price) + '</small></span><span class="ys-q"><button type="button" data-dec="' + esc(k) + '" aria-label="1枚減らす">−</button><b>' + q + '</b><button type="button" data-inc="' + esc(k) + '" aria-label="1枚増やす">＋</button></span><span class="ys-sub">' + yen(o.price * q) + '</span></div>';
+    }).join('') : '<p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上の検索から「＋」で追加してください。</p>';
+    $('ysCnt').textContent = n; $('ysTotal').textContent = yen(t);
+  }
+  function text() {
+    var ids = Object.keys(cart).filter(function (k) { return cart[k] > 0 && byId[k]; }), n = 0, t = 0, lines = ['【ユニアリ郵送買取の申し込み】'];
+    ids.forEach(function (k) { var o = byId[k], q = cart[k]; n += q; t += o.price * q; lines.push(o.name + '（' + o.rar + '）' + o.model + ' ×' + q + '　' + yen(o.price * q)); });
+    lines.push('合計 ' + n + '枚　目安 ' + yen(t));
+    var ex = parseInt($('ysExtra').value, 10); if (ex > 0) lines.push('リスト外のカード：' + ex + '枚');
+    lines.push('（' + new Date().toLocaleDateString('ja-JP') + ' laurier-shop.com/yuso/ より）');
+    return { s: lines.join('\\n'), n: n + (ex > 0 ? ex : 0) };
+  }
+  function copy(str) { if (navigator.clipboard) return navigator.clipboard.writeText(str); var ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); return Promise.resolve(); }
+  $('ysQ').addEventListener('focus', function () { load(function () {}); });
+  $('ysQ').addEventListener('input', function () { load(search); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-add],[data-inc],[data-dec]'); if (!b) return;
+    var k = b.dataset.add || b.dataset.inc || b.dataset.dec;
+    if (b.dataset.add) cart[k] = cart[k] > 0 ? 0 : 1; else if (b.dataset.inc) cart[k] = (cart[k] || 0) + 1; else cart[k] = Math.max(0, (cart[k] || 0) - 1);
+    if (!cart[k]) delete cart[k]; save(); render(); if (b.dataset.add) search();
+  });
+  $('ysCopy').addEventListener('click', function () { var t = text(); if (!t.n) { $('ysMsg').textContent = 'カードを1枚以上選んでください。'; return; } copy(t.s).then(function () { $('ysMsg').textContent = 'コピーしました。XのDMに貼り付けて送信してください。'; }); });
+  $('ysDm').addEventListener('click', function () { var t = text(); if (!t.n) { $('ysMsg').textContent = 'カードを1枚以上選んでください。'; return; }
+    copy(t.s).catch(function () {}); $('ysMsg').textContent = 'DMを開きます（内容はコピー済みです。入っていなければ貼り付けてください）';
+    window.open('https://x.com/messages/compose?recipient_id=' + DM + '&text=' + encodeURIComponent(t.s), '_blank', 'noopener'); });
+  if (Object.keys(cart).length) load(render);
+})();`;
+  const crumbs = [['TOP', '/'], ['ユニアリ郵送買取', url]];
+  const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: YUSO_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
+  let html = rankShell(s, writeSharedCss(s), {
+    title: 'ユニオンアリーナ（ユニアリ）郵送買取｜カードを選ぶと買取金額がすぐ分かる｜ローリエ本舗 2号店',
+    desc: 'ユニアリ（ユニオンアリーナ）の郵送買取。全国どこからでも、秋葉原のローリエ本舗 2号店にカードを送るだけ。買取表からカードを選ぶと買取金額の目安がすぐ分かり、XのDMで申し込めます。査定は到着から3営業日以内、承諾から4営業日以内にお振込。',
+    url, image: OG_RANK, ld, crumbs, body, script: js });
+  html = html.replace('<main class="rk">', '<main class="rk kt">');
+  write(path.join(OUT, url, 'index.html'), html);
+  sitemap.push([url, TODAY, 'daily', '0.8']);
 }
 
 // ---------- 404 ページ ----------
