@@ -1318,19 +1318,18 @@ function buildYuso(s, sitemap) {
   const sim = `<section id="ys-sim" style="margin:28px 12px 0;display:flex;flex-direction:column;gap:12px;scroll-margin-top:12px">
     <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:900;color:#6d4fc2;letter-spacing:.15em">SIMULATOR</span><h2 style="margin:0;font-size:20px">送るカードを選んで、買取金額をチェック</h2></div>
     <div style="${card};padding:14px;display:flex;flex-direction:column;gap:8px">
-      <b style="font-size:13px">① 作品を選ぶ</b>
-      <select id="ysT" style="height:46px;border:1.5px solid #d6dff0;border-radius:12px;padding:0 10px;font-size:15px;font-family:inherit;background:#fff"><option value="">作品を選んでください（${rows.length.toLocaleString()}種のカード）</option></select>
-      <b style="font-size:13px;margin-top:4px">② カードをタップして選ぶ</b>
+      <b style="font-size:13px">① カードを探す</b>
+      <div class="ys-sw"><input id="ysQ" type="search" enterkeyhint="search" placeholder="カード名・キャラ名・型番で検索" autocomplete="off"><button type="button" id="ysClr" aria-label="検索をクリア" hidden>×</button></div>
+      <select id="ysT" aria-label="作品で絞り込む" style="height:44px;border:1.5px solid #d6dff0;border-radius:12px;padding:0 10px;font-size:15px;font-family:inherit;background:#fff"><option value="">すべての作品（${rows.length.toLocaleString()}種のカード）</option></select>
+      <b style="font-size:13px;margin-top:4px">② カードをタップして選ぶ <span id="ysHit" class="ys-note" style="font-weight:700"></span></b>
       <div id="ysF" class="ys-f" role="group" aria-label="レアリティで絞り込み"></div>
-      <div id="ysRes" class="ys-grid"><p class="ys-note" style="grid-column:1/-1;padding:6px 0">作品を選ぶと、カードが表示されます。</p></div>
+      <div id="ysRes" class="ys-grid"><p class="ys-note" style="grid-column:1/-1;padding:6px 0">カード名を入力するか、作品を選ぶとカードが表示されます。</p></div>
       <button type="button" id="ysMore" class="ys-btn" style="background:#fff;color:#2f63b8;border:1.5px solid #d6dff0;display:none">もっと見る</button>
-      <details style="margin-top:4px"><summary class="ys-note" style="cursor:pointer;font-weight:800;color:#2f63b8">カード名・型番で探す</summary>
-        <input id="ysQ" type="search" placeholder="🔍 例：金色の闇、UA45BT" autocomplete="off" style="margin-top:8px;width:100%;box-sizing:border-box;height:44px;border:1.5px solid #d6dff0;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit"></details>
       <span class="ys-note">2号店のユニアリ買取表（${mdj(TODAY)}更新）から選べます</span>
     </div>
     <div style="${card};padding:14px;display:flex;flex-direction:column;gap:4px;border-top:5px solid #2f63b8">
       <b style="font-size:14px">買取リスト（<span id="ysCnt">0</span>枚）</b>
-      <div id="ysCart"><p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上の検索から「＋」で追加してください。</p></div>
+      <div id="ysCart"><p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上のカードをタップして追加してください。</p></div>
       <label class="ys-note" style="display:flex;align-items:center;gap:8px;margin-top:6px">リスト外のカード（ノーマルなど）<input id="ysExtra" type="number" min="0" inputmode="numeric" placeholder="0" style="width:80px;height:36px;border:1.5px solid #d6dff0;border-radius:8px;padding:0 8px;font-size:15px">枚</label>
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:10px;border-top:2px dashed #d6dff0"><b style="font-size:13px">買取金額の目安（合計）</b><b id="ysTotal" style="font-size:24px;color:#dc2626">¥0</b></div>
       <span class="ys-note">※カードの状態によって減額になる場合があります。実際の買取金額は、届いたカードを査定して決まります。<br>※お申し込み日の買取価格を適用します（お申し込みの翌日までに到着したものに限ります）。</span>
@@ -1359,6 +1358,11 @@ function buildYuso(s, sitemap) {
 .ys-note { font-size: 11px; color: #5b5675; line-height: 1.6; }
 .ys-btn { display: block; width: 100%; text-align: center; border: 0; border-radius: 12px; padding: 13px 0; font-size: 14px; font-weight: 900; font-family: inherit; cursor: pointer; text-decoration: none; }
 .ys-r { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eef2f9; }
+.ys-sw { position: relative; }
+.ys-sw input { width: 100%; box-sizing: border-box; height: 48px; border: 2px solid #2f63b8; border-radius: 12px; padding: 0 40px 0 38px; font-size: 16px; font-family: inherit; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%232f63b8' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12.5 12.5 17 17'/%3E%3C/svg%3E") no-repeat 12px center; -webkit-appearance: none; appearance: none; }
+.ys-sw input::-webkit-search-cancel-button { display: none; }
+.ys-sw input::placeholder { color: #9aa3b8; font-size: 13px; }
+.ys-sw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; border-radius: 50%; background: #eef2f9; color: #5b5675; font-size: 18px; line-height: 1; cursor: pointer; }
 .ys-f { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .ys-f button { flex: none; border: 1.5px solid #d6dff0; background: #fff; color: #1f1d2e; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .ys-f button[aria-pressed="true"] { background: #1f1d2e; color: #fff; border-color: #1f1d2e; }
@@ -1424,20 +1428,20 @@ ${body}
     var have = {}; cur.forEach(function (o) { have[rfOf(o.rar)] = 1; });
     $('ysF').innerHTML = cur.length ? RF.filter(function (x) { return x[0] === 'all' || have[x[0]]; }).map(function (x) { return '<button type="button" data-rf="' + x[0] + '" aria-pressed="' + (rf === x[0]) + '">' + x[1] + '</button>'; }).join('') : '';
   }
-  function byTitle() { var t = $('ysT').value; $('ysQ').value = ''; rf = 'all';
-    show(t ? data.filter(function (o) { return o.title === t; }).sort(function (a, b) { return b.price - a.price; }) : []); }
-  function search() {
-    var q = norm($('ysQ').value);
-    if (!q) { byTitle(); return; }
-    $('ysT').value = ''; rf = 'all';
-    show(data.filter(function (o) { return o.key.indexOf(q) >= 0; }).sort(function (a, b) { return b.price - a.price; }));
+  function find() {
+    var t = $('ysT').value, raw = $('ysQ').value.trim(), qs = raw ? raw.split(/[\\s　]+/).map(norm).filter(Boolean) : [];
+    $('ysClr').hidden = !raw; rf = 'all';
+    if (!t && !qs.length) { cur = []; $('ysHit').textContent = ''; $('ysF').innerHTML = ''; $('ysMore').style.display = 'none'; $('ysRes').innerHTML = '<p class="ys-note" style="grid-column:1/-1;padding:6px 0">カード名を入力するか、作品を選ぶとカードが表示されます。</p>'; return; }
+    var list = data.filter(function (o) { return (!t || o.title === t) && qs.every(function (q) { return o.key.indexOf(q) >= 0; }); }).sort(function (a, b) { return b.price - a.price; });
+    $('ysHit').textContent = '（' + list.length.toLocaleString() + '件）';
+    show(list);
   }
   function fillTitles() { if ($('ysT').options.length > 1) return; titles.forEach(function (t) { var n = data.filter(function (o) { return o.title === t; }).length; var op = document.createElement('option'); op.value = t; op.textContent = t + '（' + n + '）'; $('ysT').appendChild(op); }); }
   function render() {
     var ids = Object.keys(cart).filter(function (k) { return cart[k] > 0 && byId[k]; }), n = 0, t = 0;
     $('ysCart').innerHTML = ids.length ? ids.map(function (k) { var o = byId[k], q = cart[k]; n += q; t += o.price * q;
       return '<div class="ys-cr"><b class="nm">' + esc(nm(o)) + '（' + esc(o.rar) + '）</b><div class="rw"><small>' + esc(o.model) + '<br>1枚 ' + yen(o.price) + '</small><span class="ys-q"><button type="button" data-dec="' + esc(k) + '" aria-label="1枚減らす">−</button><b>' + q + '</b><button type="button" data-inc="' + esc(k) + '" aria-label="1枚増やす">＋</button></span><span class="ys-sub">' + yen(o.price * q) + '</span></div></div>';
-    }).join('') : '<p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上の検索から「＋」で追加してください。</p>';
+    }).join('') : '<p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上のカードをタップして追加してください。</p>';
     $('ysCnt').textContent = n; $('ysTotal').textContent = yen(t);
     [].forEach.call(document.querySelectorAll('.ys-c'), function (b) { var on = cart[b.dataset.add] > 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   }
@@ -1450,8 +1454,10 @@ ${body}
     return { s: lines.join('\\n'), n: n + (ex > 0 ? ex : 0) };
   }
   function copy(str) { if (navigator.clipboard) return navigator.clipboard.writeText(str); var ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); return Promise.resolve(); }
-  $('ysQ').addEventListener('input', function () { load(search); });
-  $('ysT').addEventListener('change', function () { load(byTitle); });
+  var tmr; $('ysQ').addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(function () { load(function () { fillTitles(); find(); }); }, 150); });
+  $('ysQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+  $('ysClr').addEventListener('click', function () { $('ysQ').value = ''; load(find); $('ysQ').focus(); });
+  $('ysT').addEventListener('change', function () { load(find); });
   $('ysMore').addEventListener('click', function () { show(cur, true); });
   $('ysF').addEventListener('click', function (e) { var b = e.target.closest('[data-rf]'); if (!b) return; rf = b.dataset.rf; show(cur); });
   document.addEventListener('click', function (e) {
