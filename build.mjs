@@ -1296,7 +1296,8 @@ ${body}
 }
 
 // ---------- ユニアリ郵送買取 /yuso/（本文は tools/yuso-body.html）。カードを選ぶと金額の目安→XのDMで申し込み ----------
-const X_DM_ID = '2004055183526080512';   // @laurier_akiba2 の数字ID
+const X_DM_ID = '2004055183526080512';
+const YUSO_PUBLIC = false;   // 郵送買取ページを検索・サイトマップに出すか   // @laurier_akiba2 の数字ID
 const YUSO_FAQ = [
   ['どの日の買取価格になりますか？', 'お申し込み日の買取価格で買い取ります（お申し込みの翌日までに到着したものに限ります）。翌日より後に到着した場合は、到着日の買取価格になります。'],
   ['送料はかかりますか？', '送料はお客様のご負担です。'],
@@ -1433,8 +1434,10 @@ ${body}
     desc: 'ユニアリ（ユニオンアリーナ）の郵送買取。全国どこからでも、秋葉原のローリエ本舗 2号店にカードを送るだけ。買取表からカードを選ぶと買取金額の目安がすぐ分かり、XのDMで申し込めます。査定は到着から3営業日以内、承諾から4営業日以内にお振込。',
     url, image: OG_RANK, ld, crumbs, body });
   html = html.replace('<main class="rk">', '<main class="rk kt">');
+  if (!YUSO_PUBLIC) html = html.replace('</head>', '<meta name="robots" content="noindex,nofollow">\n</head>');
   write(path.join(OUT, url, 'index.html'), html);
-  sitemap.push([url, TODAY, 'daily', '0.8']);
+  // 公開準備中：サイトからの導線・サイトマップ・検索には出さない（YUSO_PUBLIC を true にすると出す）
+  if (YUSO_PUBLIC) sitemap.push([url, TODAY, 'daily', '0.8']);
   // ---- 依頼ページ ----
   const style = body.slice(0, body.indexOf('</style>') + 8);
   const steps = [['1', 'カードを<br>選ぶ'], ['2', 'XのDMで<br>送る'], ['3', '申込番号<br>が届く'], ['4', '申込書・証明書<br>と一緒に発送']];
@@ -1464,8 +1467,9 @@ ${body}
     desc: 'ユニオンアリーナ（ユニアリ）の郵送買取の申し込みページ。2号店の買取表から送るカードを選ぶと、買取金額の目安がすぐ分かります。選んだリストはそのままXのDMで送れます。',
     url: IRAI, image: OG_RANK, ld: [crumbsLd(icrumbs)], crumbs: icrumbs, body: ibody, script: js });
   ihtml = ihtml.replace('<main class="rk">', '<main class="rk kt">');
+  if (!YUSO_PUBLIC) ihtml = ihtml.replace('</head>', '<meta name="robots" content="noindex,nofollow">\n</head>');
   write(path.join(OUT, IRAI, 'index.html'), ihtml);
-  sitemap.push([IRAI, TODAY, 'daily', '0.7']);
+  if (YUSO_PUBLIC) sitemap.push([IRAI, TODAY, 'daily', '0.7']);
 }
 
 // ---------- 404 ページ ----------
