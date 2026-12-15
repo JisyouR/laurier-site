@@ -889,6 +889,25 @@ function rankBlock(s, list, id, hidden) {
     `<span class="tx"><span>${esc(rName(c))}</span><small>${esc(c.model)}</small></span><b>${esc(yen(c.price))}</b></a></li>`).join('');
   return `<div id="${id}"${hidden ? ' hidden' : ''}><div class="rk-pod">${pod}</div>${rest ? `<ol class="rk-list" start="4">${rest}</ol>` : ''}</div>`;
 }
+// 作品ランキングの「レアリティ・パラレルの見方」（数はその作品の買取表から数える）
+function rarityGuide(t, all) {
+  const cnt = re => all.filter(c => re.test(c.rarity || '')).length;
+  const s3 = cnt(/★★★/), s2 = cnt(/^[^★]*★★$/), s1 = cnt(/^[^★]*★$/), ap = cnt(/^AP$/), aps = cnt(/^AP★/), pc = cnt(/^Pc/);
+  const rows = [
+    ['C・U・R・SR', '通常のレアリティです。C（コモン）→U（アンコモン）→R（レア）→SR（スーパーレア）の順に入手しにくくなります。', all.filter(c => /^(C|U|R|SR)$/.test(c.rarity || '')).length],
+    ['★（パラレル）', 'レアリティの後ろに★が付いた、通常とは仕様が異なる特別なカードです（例：SR★・R★）。', s1],
+    ['★★', '★がひとつのものより入手しにくい、上位のパラレルです（例：SR★★）。', s2],
+    ['★★★', '★の数がいちばん多い最上位のパラレルで、作品の「大当たり」になることが多いカードです（例：SR★★★）。', s3],
+    ['AP', 'アクションポイントカード。キャラクターカードとは別に収録されるカードです。', ap],
+    ['AP★', 'アクションポイントカードのパラレル。作品によってはシリアルナンバーやサイン入りの特別仕様で、最も高額になることがあります。', aps],
+  ];
+  if (pc) rows.push(['Pc〜（プレシャス）', 'プレシャスブースターパックなどに収録される特別なレアリティです（例：PcSR★★★）。', pc]);
+  return `<section class="rk-sec" id="rk5"><h2>ユニアリのレアリティ・パラレルの見方</h2>
+<p class="rk-box" style="font-size:13px;line-height:1.8">ユニオンアリーナ（ユニアリ）では、レアリティの後ろに付く「★」の数で、パラレル（特別仕様）のカードを見分けます。★が多いほど入手しにくく、買取価格も高くなる傾向があります。「${esc(t.name)}」の買取表に載っているカードの数もあわせてまとめました。</p>
+<table class="rk-tbl" style="margin-top:10px"><thead><tr><th>レアリティ</th><th>説明</th><th>この作品</th></tr></thead><tbody>${rows.map(([r, d, n]) =>
+    `<tr><td style="white-space:nowrap">${esc(r)}</td><td style="font-weight:normal;text-align:left;white-space:normal;font-size:12px;line-height:1.6">${esc(d)}</td><td>${n ? n + '種' : '—'}</td></tr>`).join('')}</tbody></table>
+<p class="rk-hint">※レアリティの仕様や封入の仕方は、商品（ブースターパック・スタートデッキなど）によって異なる場合があります。</p></section>`;
+}
 const TAB_JS = `document.querySelectorAll('.rk-tabs[data-group]').forEach(function (g) { g.addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return;
   g.querySelectorAll('button[data-tab]').forEach(function (x) { var on = x === b; x.setAttribute('aria-pressed', on); var el = document.getElementById(x.dataset.tab); if (el) el.hidden = !on; }); }); });`;
 
@@ -943,6 +962,7 @@ function buildRank(s, cssPath, sitemap) {
     const faq = [];
     if (best) faq.push([`${t.name}でいちばん高いカードは？`, `${label(best)}で、${shop}の買取価格は${yen(best.price)}です（${upd}時点）。`]);
     if (bestC && bestC !== best) faq.push([`${t.name}のキャラカードの当たりは？`, `${rName(bestC)}が${yen(bestC.price)}で1位です。${chara[1] ? `2位は${rName(chara[1])}の${yen(chara[1].price)}です。` : ''}`]);
+    faq.push(['パラレル（★付き）のカードとは？', 'レアリティの後ろに★が付いたカードで、通常のカードとは仕様が異なる特別なカードです。★の数が多いほど入手しにくく、買取価格も高くなる傾向があります。']);
     faq.push(['買取表に載っていないカードも買取できますか？', '店頭で査定します。買取価格はカードの状態・在庫状況・相場により変わる場合があります。']);
     // ほかの作品
     const others = [...s.rank.entries()].filter(([n]) => n !== t.name).map(([n, u]) => {
@@ -961,10 +981,11 @@ function buildRank(s, cssPath, sitemap) {
 <h1>【ユニアリ】${esc(withAlias(t.name))}の当たりランキング／買取価格・相場／カードリスト</h1>
 <p class="rk-meta">${upd}更新・掲載${all.length}種・毎日自動で更新</p>
 <section class="rk-box"><h2>この作品の当たりは？</h2><ul>${pts.map(x => `<li>${x}</li>`).join('')}</ul></section>
-<nav class="rk-box rk-toc" aria-label="目次"><h2>目次</h2><ol><li><a href="#rk1">当たり・高額カードランキング TOP10</a></li><li><a href="#rk2">レアリティ別の買取価格・カードリスト</a></li><li><a href="#rk3">よくある質問</a></li><li><a href="#rk4">ほかの作品のランキング</a></li></ol></nav>
+<nav class="rk-box rk-toc" aria-label="目次"><h2>目次</h2><ol><li><a href="#rk1">当たり・高額カードランキング TOP10</a></li><li><a href="#rk2">レアリティ別の買取価格・カードリスト</a></li><li><a href="#rk5">レアリティ・パラレルの見方</a></li><li><a href="#rk3">よくある質問</a></li><li><a href="#rk4">ほかの作品のランキング</a></li></ol></nav>
 <section class="rk-sec" id="rk1"><h2>当たり・高額カードランキング TOP10</h2>${rankHtml}<p class="rk-hint">同じ価格のときは型番の順。カードを押すと価格の推移が見られます。</p>
 <a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表をすべて見る<small>全${all.length}種の買取価格</small></span><span aria-hidden="true">›</span></a></section>
 <section class="rk-sec" id="rk2"><h2>レアリティ別の買取価格・カードリスト</h2>${tbl}${lists}</section>
+${rarityGuide(t, all)}
 <section class="rk-sec" id="rk3"><h2>よくある質問</h2><dl class="rk-box rk-faq">${faq.map(([q, a]) => `<dt>Q. ${esc(q)}</dt><dd>A. ${esc(a)}</dd>`).join('')}</dl></section>
 <section class="rk-sec" id="rk4"><h2>ほかの作品のランキング</h2><div class="rk-chips">${others.map(o => `<a href="${o.u}">${esc(o.n)}</a>`).join('')}<a class="all" href="${base}rank/">すべての作品 ›</a></div></section>`;
     write(path.join(OUT, url, 'index.html'), rankShell(s, cssPath, { title, desc, url, image: OG_RANK, ld, crumbs, body, script: TAB_JS }));
