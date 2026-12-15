@@ -1343,7 +1343,10 @@ function buildYuso(s, sitemap) {
     </div>
   </section>`;
   const faq = `<div style="${card};overflow:hidden">${YUSO_FAQ.map(([q, a], i) => `<details class="kt-q"${i === 0 ? ' open' : ''}><summary><b><span style="color:#6d4fc2">Q.</span> ${esc(q)}</b><i aria-hidden="true"></i></summary><p><b style="color:#6d4fc2">A.</b> ${esc(a)}</p></details>`).join('')}</div>`;
-  let body = read(path.join('tools', 'yuso-body.html')).replace('<!--SIM-->', sim).replace('<!--DM-->', dm).replace('<!--FAQ-->', faq);
+  const IRAI = url + 'irai/';
+  const cta = (t) => `<section style="margin:24px 12px 0"><a href="${IRAI}" style="display:flex;align-items:center;gap:12px;background:#000;color:#fff;border-radius:18px;padding:16px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.18)"><span style="font-size:26px">📝</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><small style="font-size:11px;font-weight:800;opacity:.8">${t}</small><b style="font-size:16px">郵送買取を依頼する</b><small style="font-size:11px;opacity:.85">カードを選ぶと買取金額の目安がすぐ分かります</small></span><span style="font-size:20px;font-weight:900">›</span></a></section>`;
+  let body = read(path.join('tools', 'yuso-body.html')).replace('<!--SIM-->', cta('流れを確認したら')).replace('<!--DM-->', '').replace('<!--FAQ-->', faq)
+    .split('href="#ys-sim"').join(`href="${IRAI}"`).replace('カードを選んで金額をチェック ›', '郵送買取を依頼する ›').replace('カードを選んで申し込む ›', '郵送買取を依頼する ›');
   body = `<style>
 .rk.kt { padding: 0 0 40px; max-width: 520px; }
 .ys-note { font-size: 11px; color: #5b5675; line-height: 1.6; }
@@ -1405,7 +1408,7 @@ ${body}
     ids.forEach(function (k) { var o = byId[k], q = cart[k]; n += q; t += o.price * q; lines.push(o.name + '（' + o.rar + '）' + o.model + ' ×' + q + '　' + yen(o.price * q)); });
     lines.push('合計 ' + n + '枚　目安 ' + yen(t));
     var ex = parseInt($('ysExtra').value, 10); if (ex > 0) lines.push('リスト外のカード：' + ex + '枚');
-    lines.push('（' + new Date().toLocaleDateString('ja-JP') + ' laurier-shop.com/yuso/ より）');
+    lines.push('（' + new Date().toLocaleDateString('ja-JP') + ' laurier-shop.com/yuso/irai/ より）');
     return { s: lines.join('\\n'), n: n + (ex > 0 ? ex : 0) };
   }
   function copy(str) { if (navigator.clipboard) return navigator.clipboard.writeText(str); var ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); return Promise.resolve(); }
@@ -1426,12 +1429,43 @@ ${body}
   const crumbs = [['TOP', '/'], ['ユニアリ郵送買取', url]];
   const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: YUSO_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
   let html = rankShell(s, writeSharedCss(s), {
-    title: 'ユニオンアリーナ（ユニアリ）郵送買取｜カードを選ぶと買取金額がすぐ分かる｜ローリエ本舗 2号店',
+    title: 'ユニオンアリーナ（ユニアリ）郵送買取の流れ｜全国対応・送るだけ｜ローリエ本舗 2号店',
     desc: 'ユニアリ（ユニオンアリーナ）の郵送買取。全国どこからでも、秋葉原のローリエ本舗 2号店にカードを送るだけ。買取表からカードを選ぶと買取金額の目安がすぐ分かり、XのDMで申し込めます。査定は到着から3営業日以内、承諾から4営業日以内にお振込。',
-    url, image: OG_RANK, ld, crumbs, body, script: js });
+    url, image: OG_RANK, ld, crumbs, body });
   html = html.replace('<main class="rk">', '<main class="rk kt">');
   write(path.join(OUT, url, 'index.html'), html);
   sitemap.push([url, TODAY, 'daily', '0.8']);
+  // ---- 依頼ページ ----
+  const style = body.slice(0, body.indexOf('</style>') + 8);
+  const steps = [['1', 'カードを<br>選ぶ'], ['2', 'XのDMで<br>送る'], ['3', '申込番号<br>が届く'], ['4', '申込書・証明書<br>と一緒に発送']];
+  const ibody = `${style}
+<div style="background:#f2f5fc;color:#1f1d2e;display:flex;flex-direction:column;padding-top:4px">
+  <section style="position:relative;margin:0 12px;border-radius:24px;overflow:hidden;background:linear-gradient(150deg,#111 0%,#1e3a8a 60%,#2f63b8 100%);color:#fff;padding:20px 18px 16px">
+    <span style="display:inline-block;background:rgba(255,255,255,.18);font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px">ユニオンアリーナ（ユニアリ）郵送買取</span>
+    <h1 style="margin:8px 0 4px;font-size:26px;line-height:1.3">郵送買取を依頼する</h1>
+    <span style="font-size:12.5px;line-height:1.7;opacity:.95">送るカードを選ぶと、買取金額の目安がすぐ分かります。そのままXのDMで申し込めます。</span>
+    <div style="margin-top:14px;background:#fff;border-radius:16px;padding:12px 6px;display:flex;justify-content:space-between;color:#1f1d2e">${steps.map(([n, t]) => `<span style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center"><span style="width:32px;height:32px;border-radius:50%;background:#000;color:#fff;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center">${n}</span><span style="font-size:10px;font-weight:800;line-height:1.35">${t}</span></span>`).join('')}</div>
+  </section>
+  <section style="margin:14px 12px 0;background:#fff;border-radius:18px;box-shadow:0 4px 16px rgba(80,50,160,.08);padding:14px;font-size:12.5px;line-height:1.85;color:#5b5675">
+    <b style="color:#1f1d2e;font-size:13.5px">依頼の前に確認してください</b><br>
+    ・<b style="color:#1f1d2e">送料はお客様のご負担</b>です（キャンセル時の返送料も）<br>
+    ・お申し込みの<b style="color:#1f1d2e">翌日までに到着</b>すると、お申し込み日の買取価格で買い取ります<br>
+    ・本人確認のため<b style="color:#1f1d2e">住民票の写しなどの証明書（原本）</b>が必要です<br>
+    ・18歳未満・高校在学中の方は<a href="/docs/kaitori-douisho.pdf" target="_blank" rel="noopener" style="color:#2563eb;font-weight:700">保護者の同意書</a>が必要です<br>
+    <a href="${url}" style="color:#2563eb;font-weight:800">› 郵送買取の流れ・送り方・よくある質問を見る</a>
+  </section>
+  ${sim}
+  ${dm}
+  <section style="margin:24px 12px 28px;display:flex;gap:8px"><a href="${url}" class="ys-btn" style="flex:1;background:#fff;color:#1f1d2e;border:1.5px solid #d6dff0">郵送買取の流れ</a><a href="/akiba2/ua/" class="ys-btn" style="flex:1;background:linear-gradient(90deg,#2f63b8,#4a82d0);color:#fff">ユニアリ買取表</a></section>
+</div>`;
+  const icrumbs = [['TOP', '/'], ['ユニアリ郵送買取', url], ['郵送買取を依頼する', IRAI]];
+  let ihtml = rankShell(s, writeSharedCss(s), {
+    title: 'ユニアリ郵送買取を依頼する｜カードを選ぶと買取金額の目安がすぐ分かる｜ローリエ本舗 2号店',
+    desc: 'ユニオンアリーナ（ユニアリ）の郵送買取の申し込みページ。2号店の買取表から送るカードを選ぶと、買取金額の目安がすぐ分かります。選んだリストはそのままXのDMで送れます。',
+    url: IRAI, image: OG_RANK, ld: [crumbsLd(icrumbs)], crumbs: icrumbs, body: ibody, script: js });
+  ihtml = ihtml.replace('<main class="rk">', '<main class="rk kt">');
+  write(path.join(OUT, IRAI, 'index.html'), ihtml);
+  sitemap.push([IRAI, TODAY, 'daily', '0.7']);
 }
 
 // ---------- 404 ページ ----------
