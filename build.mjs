@@ -1379,7 +1379,11 @@ function buildYuso(s, sitemap) {
 .ys-q { display: flex; align-items: center; border: 1.5px solid #d6dff0; border-radius: 10px; overflow: hidden; }
 .ys-q button { width: 30px; height: 30px; border: 0; background: #fff; color: #2f63b8; font-size: 16px; font-weight: 900; cursor: pointer; }
 .ys-q b { width: 26px; text-align: center; font-size: 13px; }
-.ys-sub { width: 78px; text-align: right; font-size: 13px; font-weight: 900; }
+.ys-cr { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid #eef2f9; }
+.ys-cr .nm { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.ys-cr .rw { display: flex; align-items: center; gap: 8px; }
+.ys-cr small { flex: 1; min-width: 0; font-size: 10.5px; color: #5b5675; line-height: 1.5; overflow-wrap: anywhere; }
+.ys-sub { flex: none; min-width: 88px; text-align: right; font-size: 14px; font-weight: 900; white-space: nowrap; }
 .kt-q { border-top: 1px solid #efeaf9; } .kt-q:first-child { border-top: 0; }
 .kt-q summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; }
 .kt-q summary::-webkit-details-marker { display: none; }
@@ -1408,6 +1412,7 @@ ${body}
   }
   var RF = [['all', 'すべて'], ['s3', '★★★'], ['s2', '★★'], ['s1', '★'], ['ap', 'AP'], ['etc', 'その他']];
   var rfOf = function (r) { return /^AP/.test(r) ? 'ap' : /★★★/.test(r) ? 's3' : /★★/.test(r) ? 's2' : /★/.test(r) ? 's1' : 'etc'; };
+  var nm = function (o) { return /^アクションポイントカード/.test(o.name) ? 'APカード ' + (String(o.name).match(/[(（](.+?)[)）]/) || [, ''])[1] : o.name; };
   function card(o) { var on = cart[o.id] > 0;
     return '<button type="button" class="ys-c' + (on ? ' on' : '') + '" data-add="' + esc(o.id) + '" aria-pressed="' + on + '">' + (o.img ? '<img src="' + esc(o.img) + '" alt="" loading="lazy" decoding="async">' : '<span class="ph"></span>') +
       '<span class="n">' + esc(/^アクションポイントカード/.test(o.name) ? 'APカード ' + String(o.model).split('-').pop() : o.name) + '</span><span class="r">' + esc(o.rar) + '</span><span class="p">' + yen(o.price) + '</span><span class="ck">✓</span></button>'; }
@@ -1431,7 +1436,7 @@ ${body}
   function render() {
     var ids = Object.keys(cart).filter(function (k) { return cart[k] > 0 && byId[k]; }), n = 0, t = 0;
     $('ysCart').innerHTML = ids.length ? ids.map(function (k) { var o = byId[k], q = cart[k]; n += q; t += o.price * q;
-      return '<div class="ys-r"><span class="tx"><b>' + esc(o.name) + '（' + esc(o.rar) + '）</b><small>' + esc(o.model) + '・1枚 ' + yen(o.price) + '</small></span><span class="ys-q"><button type="button" data-dec="' + esc(k) + '" aria-label="1枚減らす">−</button><b>' + q + '</b><button type="button" data-inc="' + esc(k) + '" aria-label="1枚増やす">＋</button></span><span class="ys-sub">' + yen(o.price * q) + '</span></div>';
+      return '<div class="ys-cr"><b class="nm">' + esc(nm(o)) + '（' + esc(o.rar) + '）</b><div class="rw"><small>' + esc(o.model) + '<br>1枚 ' + yen(o.price) + '</small><span class="ys-q"><button type="button" data-dec="' + esc(k) + '" aria-label="1枚減らす">−</button><b>' + q + '</b><button type="button" data-inc="' + esc(k) + '" aria-label="1枚増やす">＋</button></span><span class="ys-sub">' + yen(o.price * q) + '</span></div></div>';
     }).join('') : '<p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上の検索から「＋」で追加してください。</p>';
     $('ysCnt').textContent = n; $('ysTotal').textContent = yen(t);
     [].forEach.call(document.querySelectorAll('.ys-c'), function (b) { var on = cart[b.dataset.add] > 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
