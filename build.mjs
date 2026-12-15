@@ -1312,15 +1312,21 @@ function buildYuso(s, sitemap) {
   if (!s) return;
   const url = '/yuso/';
   const rows = s.list.filter(c => typeof c.price === 'number' && c.price > 0)
-    .map(c => [c.slug, c.name, c.rarity || '', c.model || '', c.title.name, c.price]);
-  write(path.join(OUT, 'data', 'ua2-buy.json'), JSON.stringify({ updated: TODAY, aliases: Object.fromEntries(s.data.titles.map(t => [t.name, titleAliases(t.name).join(' ')]).filter(x => x[1])), rows }));
+    .map(c => [c.slug, c.name, c.rarity || '', c.model || '', c.title.name, c.price, c.imageUrl ? small(c.imageUrl, 160) : '']);
+  write(path.join(OUT, 'data', 'ua2-buy.json'), JSON.stringify({ updated: TODAY, titles: s.data.titles.map(t => t.name).filter(n => rows.some(r => r[4] === n)), aliases: Object.fromEntries(s.data.titles.map(t => [t.name, titleAliases(t.name).join(' ')]).filter(x => x[1])), rows }));
   const card = 'background:#fff;border-radius:18px;box-shadow:0 4px 16px rgba(80,50,160,.08)';
   const sim = `<section id="ys-sim" style="margin:28px 12px 0;display:flex;flex-direction:column;gap:12px;scroll-margin-top:12px">
     <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:900;color:#6d4fc2;letter-spacing:.15em">SIMULATOR</span><h2 style="margin:0;font-size:20px">送るカードを選んで、買取金額をチェック</h2></div>
     <div style="${card};padding:14px;display:flex;flex-direction:column;gap:8px">
-      <input id="ysQ" type="search" placeholder="🔍 カード名・型番・作品名で検索" autocomplete="off" style="height:46px;border:1.5px solid #d6dff0;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit">
-      <span class="ys-note">2号店のユニアリ買取表（${mdj(TODAY)}更新・${rows.length.toLocaleString()}種）から探せます</span>
-      <div id="ysRes"></div>
+      <b style="font-size:13px">① 作品を選ぶ</b>
+      <select id="ysT" style="height:46px;border:1.5px solid #d6dff0;border-radius:12px;padding:0 10px;font-size:15px;font-family:inherit;background:#fff"><option value="">作品を選んでください（${rows.length.toLocaleString()}種のカード）</option></select>
+      <b style="font-size:13px;margin-top:4px">② カードをタップして選ぶ</b>
+      <div id="ysF" class="ys-f" role="group" aria-label="レアリティで絞り込み"></div>
+      <div id="ysRes" class="ys-grid"><p class="ys-note" style="grid-column:1/-1;padding:6px 0">作品を選ぶと、カードが表示されます。</p></div>
+      <button type="button" id="ysMore" class="ys-btn" style="background:#fff;color:#2f63b8;border:1.5px solid #d6dff0;display:none">もっと見る</button>
+      <details style="margin-top:4px"><summary class="ys-note" style="cursor:pointer;font-weight:800;color:#2f63b8">カード名・型番で探す</summary>
+        <input id="ysQ" type="search" placeholder="🔍 例：金色の闇、UA45BT" autocomplete="off" style="margin-top:8px;width:100%;box-sizing:border-box;height:44px;border:1.5px solid #d6dff0;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit"></details>
+      <span class="ys-note">2号店のユニアリ買取表（${mdj(TODAY)}更新）から選べます</span>
     </div>
     <div style="${card};padding:14px;display:flex;flex-direction:column;gap:4px;border-top:5px solid #2f63b8">
       <b style="font-size:14px">買取リスト（<span id="ysCnt">0</span>枚）</b>
@@ -1353,6 +1359,18 @@ function buildYuso(s, sitemap) {
 .ys-note { font-size: 11px; color: #5b5675; line-height: 1.6; }
 .ys-btn { display: block; width: 100%; text-align: center; border: 0; border-radius: 12px; padding: 13px 0; font-size: 14px; font-weight: 900; font-family: inherit; cursor: pointer; text-decoration: none; }
 .ys-r { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eef2f9; }
+.ys-f { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.ys-f button { flex: none; border: 1.5px solid #d6dff0; background: #fff; color: #1f1d2e; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 800; font-family: inherit; cursor: pointer; }
+.ys-f button[aria-pressed="true"] { background: #1f1d2e; color: #fff; border-color: #1f1d2e; }
+.ys-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ys-c { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 6px; border: 2px solid #e6ebf5; border-radius: 12px; background: #fff; cursor: pointer; text-align: left; font-family: inherit; color: #1f1d2e; }
+.ys-c.on { border-color: #2f63b8; background: #eef4ff; }
+.ys-c img, .ys-c .ph { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 6px; background: #eef2f9; }
+.ys-c .n { font-size: 10.5px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.ys-c .r { font-size: 9.5px; color: #5b5675; }
+.ys-c .p { font-size: 12px; font-weight: 900; color: #dc2626; }
+.ys-c .ck { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; background: #2f63b8; color: #fff; font-size: 13px; font-weight: 900; display: none; align-items: center; justify-content: center; border: 2px solid #fff; }
+.ys-c.on .ck { display: flex; }
 .ys-r .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ys-r .tx b { font-size: 13px; overflow-wrap: anywhere; } .ys-r .tx small { font-size: 10.5px; color: #5b5675; overflow-wrap: anywhere; }
 .ys-r .pr { font-size: 13.5px; color: #dc2626; font-weight: 900; white-space: nowrap; }
@@ -1374,7 +1392,7 @@ function buildYuso(s, sitemap) {
 ${body}
 </div>`;
   const js = `(function () {
-  var DM = ${JSON.stringify(X_DM_ID)}, KEY = 'ys-cart', data = null, byId = {}, aliases = {}, cart = {};
+  var DM = ${JSON.stringify(X_DM_ID)}, KEY = 'ys-cart', data = null, byId = {}, aliases = {}, titles = [], cart = {}, cur = [], shown = 0, rf = 'all';
   try { cart = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
   var yen = function (n) { return '¥' + Math.round(n).toLocaleString('ja-JP'); };
@@ -1384,25 +1402,39 @@ ${body}
   function load(cb) {
     if (data) return cb();
     fetch('/data/ua2-buy.json').then(function (r) { return r.json(); }).then(function (j) {
-      aliases = j.aliases || {}; data = j.rows.map(function (r) { var o = { id: r[0], name: r[1], rar: r[2], model: r[3], title: r[4], price: r[5] }; o.key = norm(o.name + o.rar + o.model + o.title + (aliases[o.title] || '')); byId[o.id] = o; return o; });
+      aliases = j.aliases || {}; titles = j.titles || []; data = j.rows.map(function (r) { var o = { id: r[0], name: r[1], rar: r[2], model: r[3], title: r[4], price: r[5], img: r[6] || '' }; o.key = norm(o.name + o.rar + o.model + o.title + (aliases[o.title] || '')); byId[o.id] = o; return o; });
       Object.keys(cart).forEach(function (k) { if (!byId[k]) delete cart[k]; }); cb();
     }).catch(function () { $('ysRes').innerHTML = '<p class="ys-note">買取表を読み込めませんでした。時間をおいて再度お試しください。</p>'; });
   }
+  var RF = [['all', 'すべて'], ['s3', '★★★'], ['s2', '★★'], ['s1', '★'], ['ap', 'AP'], ['etc', 'その他']];
+  var rfOf = function (r) { return /^AP/.test(r) ? 'ap' : /★★★/.test(r) ? 's3' : /★★/.test(r) ? 's2' : /★/.test(r) ? 's1' : 'etc'; };
+  function card(o) { var on = cart[o.id] > 0;
+    return '<button type="button" class="ys-c' + (on ? ' on' : '') + '" data-add="' + esc(o.id) + '" aria-pressed="' + on + '">' + (o.img ? '<img src="' + esc(o.img) + '" alt="" loading="lazy" decoding="async">' : '<span class="ph"></span>') +
+      '<span class="n">' + esc(/^アクションポイントカード/.test(o.name) ? 'APカード ' + String(o.model).split('-').pop() : o.name) + '</span><span class="r">' + esc(o.rar) + '</span><span class="p">' + yen(o.price) + '</span><span class="ck">✓</span></button>'; }
+  function show(list, more) {
+    cur = list; shown = more ? shown + 30 : 30;
+    var f = rf === 'all' ? cur : cur.filter(function (o) { return rfOf(o.rar) === rf; });
+    $('ysRes').innerHTML = f.length ? f.slice(0, shown).map(card).join('') : '<p class="ys-note" style="grid-column:1/-1;padding:6px 0">該当するカードがありません。買取表に載っていないカードは「リスト外のカード」に枚数を入れてください。</p>';
+    $('ysMore').style.display = f.length > shown ? 'block' : 'none';
+    var have = {}; cur.forEach(function (o) { have[rfOf(o.rar)] = 1; });
+    $('ysF').innerHTML = cur.length ? RF.filter(function (x) { return x[0] === 'all' || have[x[0]]; }).map(function (x) { return '<button type="button" data-rf="' + x[0] + '" aria-pressed="' + (rf === x[0]) + '">' + x[1] + '</button>'; }).join('') : '';
+  }
+  function byTitle() { var t = $('ysT').value; $('ysQ').value = ''; rf = 'all';
+    show(t ? data.filter(function (o) { return o.title === t; }).sort(function (a, b) { return b.price - a.price; }) : []); }
   function search() {
     var q = norm($('ysQ').value);
-    if (!q) { $('ysRes').innerHTML = ''; return; }
-    var hit = data.filter(function (o) { return o.key.indexOf(q) >= 0; }).sort(function (a, b) { return b.price - a.price; }).slice(0, 30);
-    $('ysRes').innerHTML = hit.length ? hit.map(function (o) {
-      var on = cart[o.id] > 0;
-      return '<div class="ys-r"><span class="tx"><b>' + esc(o.name) + '（' + esc(o.rar) + '）</b><small>' + esc(o.title) + '｜' + esc(o.model) + '</small></span><span class="pr">' + yen(o.price) + '</span><button type="button" class="ys-add' + (on ? ' on' : '') + '" data-add="' + esc(o.id) + '" aria-label="' + esc(o.name) + 'を買取リストに追加">' + (on ? '✓' : '＋') + '</button></div>';
-    }).join('') : '<p class="ys-note" style="padding:8px 0">見つかりませんでした。買取表に載っていないカードは「リスト外のカード」に枚数を入れてください。</p>';
+    if (!q) { byTitle(); return; }
+    $('ysT').value = ''; rf = 'all';
+    show(data.filter(function (o) { return o.key.indexOf(q) >= 0; }).sort(function (a, b) { return b.price - a.price; }));
   }
+  function fillTitles() { if ($('ysT').options.length > 1) return; titles.forEach(function (t) { var n = data.filter(function (o) { return o.title === t; }).length; var op = document.createElement('option'); op.value = t; op.textContent = t + '（' + n + '）'; $('ysT').appendChild(op); }); }
   function render() {
     var ids = Object.keys(cart).filter(function (k) { return cart[k] > 0 && byId[k]; }), n = 0, t = 0;
     $('ysCart').innerHTML = ids.length ? ids.map(function (k) { var o = byId[k], q = cart[k]; n += q; t += o.price * q;
       return '<div class="ys-r"><span class="tx"><b>' + esc(o.name) + '（' + esc(o.rar) + '）</b><small>' + esc(o.model) + '・1枚 ' + yen(o.price) + '</small></span><span class="ys-q"><button type="button" data-dec="' + esc(k) + '" aria-label="1枚減らす">−</button><b>' + q + '</b><button type="button" data-inc="' + esc(k) + '" aria-label="1枚増やす">＋</button></span><span class="ys-sub">' + yen(o.price * q) + '</span></div>';
     }).join('') : '<p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上の検索から「＋」で追加してください。</p>';
     $('ysCnt').textContent = n; $('ysTotal').textContent = yen(t);
+    [].forEach.call(document.querySelectorAll('.ys-c'), function (b) { var on = cart[b.dataset.add] > 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   }
   function text() {
     var ids = Object.keys(cart).filter(function (k) { return cart[k] > 0 && byId[k]; }), n = 0, t = 0, lines = ['【ユニアリ郵送買取の申し込み】'];
@@ -1413,19 +1445,22 @@ ${body}
     return { s: lines.join('\\n'), n: n + (ex > 0 ? ex : 0) };
   }
   function copy(str) { if (navigator.clipboard) return navigator.clipboard.writeText(str); var ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); return Promise.resolve(); }
-  $('ysQ').addEventListener('focus', function () { load(function () {}); });
   $('ysQ').addEventListener('input', function () { load(search); });
+  $('ysT').addEventListener('change', function () { load(byTitle); });
+  $('ysMore').addEventListener('click', function () { show(cur, true); });
+  $('ysF').addEventListener('click', function (e) { var b = e.target.closest('[data-rf]'); if (!b) return; rf = b.dataset.rf; show(cur); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-add],[data-inc],[data-dec]'); if (!b) return;
     var k = b.dataset.add || b.dataset.inc || b.dataset.dec;
     if (b.dataset.add) cart[k] = cart[k] > 0 ? 0 : 1; else if (b.dataset.inc) cart[k] = (cart[k] || 0) + 1; else cart[k] = Math.max(0, (cart[k] || 0) - 1);
-    if (!cart[k]) delete cart[k]; save(); render(); if (b.dataset.add) search();
+    if (!cart[k]) delete cart[k]; save(); render();
+    if (b.dataset.add) { b.classList.toggle('on', cart[k] > 0); b.setAttribute('aria-pressed', cart[k] > 0); }
   });
   $('ysCopy').addEventListener('click', function () { var t = text(); if (!t.n) { $('ysMsg').textContent = 'カードを1枚以上選んでください。'; return; } copy(t.s).then(function () { $('ysMsg').textContent = 'コピーしました。XのDMに貼り付けて送信してください。'; }); });
   $('ysDm').addEventListener('click', function () { var t = text(); if (!t.n) { $('ysMsg').textContent = 'カードを1枚以上選んでください。'; return; }
     copy(t.s).catch(function () {}); $('ysMsg').textContent = 'DMを開きます（内容はコピー済みです。入っていなければ貼り付けてください）';
     window.open('https://x.com/messages/compose?recipient_id=' + DM + '&text=' + encodeURIComponent(t.s), '_blank', 'noopener'); });
-  if (Object.keys(cart).length) load(render);
+  load(function () { fillTitles(); render(); });
 })();`;
   const crumbs = [['TOP', '/'], ['ユニアリ郵送買取', url]];
   const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: YUSO_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
