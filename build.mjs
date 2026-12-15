@@ -1396,7 +1396,7 @@ ${body}
   function render() {
     var ids = Object.keys(cart).filter(function (k) { return cart[k] > 0 && byId[k]; }), n = 0, t = 0;
     $('ysCart').innerHTML = ids.length ? ids.map(function (k) { var o = byId[k], q = cart[k]; n += q; t += o.price * q;
-      return '<div class="ys-r"><span class="tx"><b>' + esc(o.name) + '（' + esc(o.rar) + '）</b><small>' + esc(o.title) + '・1枚 ' + yen(o.price) + '</small></span><span class="ys-q"><button type="button" data-dec="' + esc(k) + '" aria-label="1枚減らす">−</button><b>' + q + '</b><button type="button" data-inc="' + esc(k) + '" aria-label="1枚増やす">＋</button></span><span class="ys-sub">' + yen(o.price * q) + '</span></div>';
+      return '<div class="ys-r"><span class="tx"><b>' + esc(o.name) + '（' + esc(o.rar) + '）</b><small>' + esc(o.model) + '・1枚 ' + yen(o.price) + '</small></span><span class="ys-q"><button type="button" data-dec="' + esc(k) + '" aria-label="1枚減らす">−</button><b>' + q + '</b><button type="button" data-inc="' + esc(k) + '" aria-label="1枚増やす">＋</button></span><span class="ys-sub">' + yen(o.price * q) + '</span></div>';
     }).join('') : '<p class="ys-note" style="padding:10px 0">まだカードが選ばれていません。上の検索から「＋」で追加してください。</p>';
     $('ysCnt').textContent = n; $('ysTotal').textContent = yen(t);
   }
