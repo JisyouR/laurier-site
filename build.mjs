@@ -188,7 +188,8 @@ async function main() {
   const soubaList = await getJSON('api=souba').catch(e => { console.warn('  相場まとめ一覧なし：', e.message); return null; });
   // ユニアリの全カード（master）。取れなければ、マスターだけのカードのページは今回は作らない
   // 郵送買取に出すカード（スプシ「郵送買取」）。取れなければ2号店の買取表と同じカードを出す
-  const yusoData = await getJSON('api=yuso').catch(e => { console.warn('  郵送買取シートなし：', e.message); return null; });
+  const yusoSheet = await getYusoSheet();
+  const yusoData = yusoSheet ? null : await getJSON('api=yuso').catch(e => { console.warn('  郵送買取シートなし：', e.message); return null; });
   const masterData = await getJSON('api=master').catch(e => { console.warn('  master なし：', e.message); return null; });
 
   const sitemap = [];   // [path, lastmod, changefreq, priority]
@@ -265,7 +266,7 @@ async function main() {
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
-  buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData);
+  buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
   // sitemap.xml
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -1310,13 +1311,66 @@ const YUSO_FAQ = [
   ['未成年でも申し込めますか？', '18歳未満の方・高校在学中の方は、保護者の同意書を同封してください。保護者の方へお電話で確認し、確認が取れない場合は買取をお断りします。'],
   ['ポケカやPSAも郵送で売れますか？', '郵送買取はユニオンアリーナ（ユニアリ）のみです。ポケカ・PSA10は店頭でお買取りします。'],
 ];
-function buildYuso(s, sitemap, yd) {
+// 郵送買取に出すカードを決めるスプシ（リンクを知っている全員が閲覧可にしておく）
+const YUSO_SHEET_ID = process.env.YUSO_SHEET_ID || '';
+function parseCsv(t) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; continue; }
+    if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; } else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (ch !== '\r') f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+async function getYusoSheet() {
+  if (FIXTURE_DIR) { const f = path.join(FIXTURE_DIR, 'yuso.csv'); return fs.existsSync(f) ? parseCsv(fs.readFileSync(f, 'utf8')) : null; }
+  if (!YUSO_SHEET_ID) return null;
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${YUSO_SHEET_ID}/export?format=csv`, { redirect: 'follow' });
+    const t = await r.text();
+    if (!r.ok || /^\s*</.test(t)) throw new Error('HTTP ' + r.status + '（共有が「リンクを知っている全員」になっているか確認）');
+    return parseCsv(t);
+  } catch (e) { console.warn('  郵送買取スプシを読めません：', e.message); return null; }
+}
+const csvCell = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+
+function buildYuso(s, sitemap, yd, sheet) {
   if (!s) return;
   const url = '/yuso/';
   let pick = s.list.filter(c => typeof c.price === 'number' && c.price > 0).map(c => [c, c.price]);
-  if (yd && Array.isArray(yd.cards) && yd.cards.length) {
+  // スプシの最初の形（ここを読み込んでスプシを作る）
+  write(path.join(OUT, 'data', 'yuso-seed.csv'), '\ufeff' + [['掲載', 'カードID', '作品', 'カード名', 'レアリティ', '型番', '店頭価格（作成時）', '郵送価格（空欄＝店頭と同じ）', 'メモ']]
+    .concat(pick.map(([c, p]) => ['TRUE', c.slug, c.title.name, c.name, c.rarity || '', c.model || '', p, '', ''])).map(r => r.map(csvCell).join(',')).join('\n'));
+  const all = s.list.concat(s.retired || [], s.catalog || []);
+  if (sheet && sheet.length > 1) {
+    const head = sheet[0].map(h => String(h).trim());
+    const col = k => head.findIndex(h => h.startsWith(k));
+    const iOn = col('掲載'), iId = col('カードID'), iRare = col('レアリティ'), iModel = col('型番'), iPrice = col('郵送価格');
+    const bySlug = new Map(), byMR = new Map();
+    for (const c of all) {
+      if (!bySlug.has(c.slug)) bySlug.set(c.slug, c);
+      const k = String(c.model || '').toUpperCase().replace(/\s/g, '') + '|' + String(c.rarity || '').replace(/\s/g, '');
+      byMR.set(k, byMR.has(k) && byMR.get(k) !== c ? null : c);
+    }
+    const num = v => { const n = Number(String(v ?? '').replace(/[¥,円\s]/g, '')); return n > 0 ? n : 0; };
+    const got = [], seen = new Set(); let miss = 0;
+    for (const r of sheet.slice(1)) {
+      if (String(r[iOn] ?? '').trim().toUpperCase() !== 'TRUE') continue;
+      const id = String(r[iId] ?? '').trim().replace(/^UA-0*/i, '');
+      let c = id ? bySlug.get(id) : null;
+      if (!c && iModel >= 0 && r[iModel]) c = byMR.get(String(r[iModel]).toUpperCase().replace(/\s/g, '') + '|' + String(r[iRare] ?? '').replace(/\s/g, '')) || null;
+      if (!c) { miss++; continue; }
+      if (seen.has(c.slug)) continue;
+      const p = num(r[iPrice]) || (s.byKey.has(c.slug) ? num(s.byKey.get(c.slug).price) : 0);
+      if (!p) continue;
+      seen.add(c.slug); got.push([c, p]);
+    }
+    console.log(`  郵送買取：スプシのカード ${got.length}枚（見つからない行 ${miss}件）`);
+    if (got.length) pick = got;
+  } else if (yd && Array.isArray(yd.cards) && yd.cards.length) {
     const byId = new Map();
-    for (const c of s.list.concat(s.retired || [], s.catalog || [])) if (c.id != null && !byId.has(c.id)) byId.set(c.id, c);
+    for (const c of all) if (c.id != null && !byId.has(c.id)) byId.set(c.id, c);
     const got = yd.cards.map(([id, p]) => [byId.get(id), p]).filter(([c, p]) => c && typeof p === 'number' && p > 0);
     console.log(`  郵送買取：シートのカード ${got.length}枚（見つからないID ${yd.cards.length - got.length}件）`);
     if (got.length) pick = got;
