@@ -1442,7 +1442,7 @@ const YUSO_FAQ = [
   ['ポケカやPSAも郵送で売れますか？', '郵送買取はユニオンアリーナ（ユニアリ）のみです。ポケカ・PSA10は店頭でお買取りします。'],
 ];
 // 郵送買取に出すカードを決めるスプシ（リンクを知っている全員が閲覧可にしておく）
-const YUSO_SHEET_ID = process.env.YUSO_SHEET_ID || '1t6i9av1JiI3HrU_mD2B1weBMEd8uGEjnNDKHqeNKnGQ';   // 【郵送買取】ユニアリ 掲載カード（ローリエ本舗）
+const YUSO_SHEET_ID = process.env.YUSO_SHEET_ID || '';   // 使わない（郵送は GAS の「郵送」の店のスプシ＝api=yuso から読む）
 function parseCsv(t) {
   const rows = []; let row = [], f = '', q = false;
   for (let i = 0; i < t.length; i++) {
