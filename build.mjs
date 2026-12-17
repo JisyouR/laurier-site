@@ -1161,8 +1161,8 @@ ${row('X', `<a href="https://x.com/${t.x}" target="_blank" rel="noopener">@${t.x
 
 // 全ページのヘッダーに「ログイン・会員登録」（ログイン中は「マイページ」）、フッターに文字のリンクを足す
 // ログイン中かどうかは、ログインしたときに付く目印の Cookie（ls_in=1）で見分ける（サーバーには問い合わせない）
-const ME_ICON = '<a class="g-me" href="/login/" style="flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;height:34px;padding:0 10px;border:1px solid #2f63b8;border-radius:999px;background:#fff;color:#2f63b8;font-size:10px;font-weight:800;line-height:1.25;text-decoration:none;white-space:nowrap"><span>ログイン</span><span>新規登録</span></a>' +
-  '<script>try{if(/(^|; )ls_in=1/.test(document.cookie))document.querySelectorAll(".g-me").forEach(function(m){m.href="/mypage/";m.innerHTML="<span>マイ</span><span>ページ</span>";m.style.background="#2f63b8";m.style.color="#fff"})}catch(e){}</script>';
+const ME_ICON = '<a class="g-me" href="/login/" style="flex:none;display:flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;background:linear-gradient(90deg,#2f63b8,#4a82d0);color:#fff;font-size:13px;font-weight:800;text-decoration:none;white-space:nowrap">ログイン / 新規登録</a>' +
+  '<script>try{if(/(^|; )ls_in=1/.test(document.cookie))document.querySelectorAll(".g-me").forEach(function(m){m.href="/mypage/";m.textContent="マイページ"})}catch(e){}</script>';
 function addAccountLinks() {
   let n = 0;
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -1171,7 +1171,7 @@ function addAccountLinks() {
     else if (e.name.endsWith('.html')) {
       let h = fs.readFileSync(f, 'utf8');
       if (h.includes('g-me') || !h.includes('class="g-nav"')) continue;
-      h = h.replace(/(<div class="g-nav">[\s\S]*?)(<a class="g-x g-xi" href="https:\/\/x\.com)/, '$1' + ME_ICON + '$2')
+      h = h.replace(/<div class="g-nav">[\s\S]*?<\/a><\/div>/, '<div class="g-nav">' + ME_ICON + '</div>')   // 相場まとめ・X はヘッダーから外して、ログインだけにする
         .replace(/(<small class="g-copy">)/, '$1<a href="/login/" style="color:inherit;text-decoration:underline">ログイン・新規登録</a>　');
       fs.writeFileSync(f, h); n++;
     } } };
