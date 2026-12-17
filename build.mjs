@@ -265,6 +265,7 @@ async function main() {
   buildHome(shops, soubaList);
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
+  buildAccount(shops.find(x => x.dir === 'akiba2/ua/'));
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
@@ -1155,6 +1156,114 @@ ${row('X', `<a href="https://x.com/${t.x}" target="_blank" rel="noopener">@${t.x
     desc: `ローリエ本舗の運営者情報。運営会社：${COMPANY.name}、古物商許可：${COMPANY.license}。本店・2号店（東京都千代田区外神田）の所在地・営業時間・連絡先。`,
     url, ld, crumbs, body }));
   sitemap.push([url, TODAY, 'monthly', '0.4']);
+}
+
+// ---------- ログイン（/login/・/login/verify/・/mypage/）。検索には出さない。まだサイトからリンクしない ----------
+const ACCOUNT_CSS = `<style>
+.ac { max-width: 440px; margin: 0 auto; }
+.ac-card { background: #fff; border-radius: 18px; padding: 22px 18px; box-shadow: 0 2px 10px rgba(31,29,46,.06); display: flex; flex-direction: column; gap: 12px; }
+.ac h1, .ac h2 { font-size: 22px; margin: 4px 0 2px; }
+.ac p { margin: 0; font-size: 13.5px; line-height: 1.8; color: #3d3a52; }
+.ac label { font-size: 13px; font-weight: 800; }
+.ac input { width: 100%; box-sizing: border-box; height: 50px; border: 2px solid #d6dff0; border-radius: 12px; padding: 0 14px; font-size: 16px; font-family: inherit; }
+.ac input:focus { outline: none; border-color: #2f63b8; }
+.ac input.code { font-size: 26px; letter-spacing: .4em; text-align: center; font-weight: 900; }
+.ac-btn { display: block; width: 100%; height: 52px; border: 0; border-radius: 12px; background: linear-gradient(90deg,#2f63b8,#4a82d0); color: #fff; font-size: 16px; font-weight: 900; font-family: inherit; cursor: pointer; text-align: center; line-height: 52px; text-decoration: none; }
+.ac-btn[disabled] { opacity: .5; cursor: default; }
+.ac-btn.sub { background: #fff; color: #2f63b8; border: 1.5px solid #d6dff0; }
+.ac-btn.warn { background: #fff; color: #c23b3b; border: 1.5px solid #f0c9c9; }
+.ac-msg { font-size: 13px; font-weight: 700; border-radius: 10px; padding: 10px 12px; }
+.ac-msg.err { background: #fdeeee; color: #b42318; }
+.ac-msg.ok { background: #eaf6ee; color: #1f7a3d; }
+.ac-note { font-size: 12px !important; color: #7a7494 !important; }
+.ac-note li { margin: 2px 0; }
+.ac-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 10px 0; border-top: 1px solid #eef2f9; }
+.ac-row b { word-break: break-all; text-align: right; }
+.ac [hidden] { display: none !important; }
+</style>`;
+function buildAccount(s) {
+  if (!s) return;
+  const css = writeSharedCss(s);
+  const page = (url, title, crumbs, body, script) => {
+    const html = rankShell(s, css, { title, desc: 'ローリエ本舗の会員ログイン', url, ld: crumbsLd(crumbs), crumbs, body: ACCOUNT_CSS + body, script })
+      .replace('</head>', '<meta name="robots" content="noindex,nofollow">\n</head>');
+    write(path.join(OUT, url, 'index.html'), html);
+  };
+  const api = `function api(p, b) { return fetch('/api/auth/' + p, b === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._s = r.status; return j; }); }).catch(function () { return { _s: 0, error: '通信できませんでした。電波の良いところでもう一度お試しください' }; }); }
+function $(id) { return document.getElementById(id); }
+function msg(el, t, ok) { el.textContent = t || ''; el.className = 'ac-msg ' + (ok ? 'ok' : 'err'); el.hidden = !t; }`;
+
+  page('/login/', 'ログイン｜ローリエ本舗', [['TOP', '/'], ['ログイン', '/login/']], `<div class="ac">
+<div class="ac-card" id="acIn" hidden><h2>ログイン中です</h2><p id="acInMail"></p><a class="ac-btn" href="/mypage/">マイページへ</a></div>
+<div class="ac-card" id="ac1">
+  <h1>ログイン・会員登録</h1>
+  <p>メールアドレスを入れると、ログイン用のURLとコードが届きます。パスワードは要りません。初めての方も同じ手順で登録できます。</p>
+  <form id="f1" novalidate><label for="em">メールアドレス</label>
+  <input id="em" type="email" inputmode="email" autocomplete="email" placeholder="例：laurier@example.com" required style="margin:6px 0 12px">
+  <button class="ac-btn" id="b1" type="submit">ログイン用メールを送る</button></form>
+  <div id="m1" class="ac-msg" hidden></div>
+  <ul class="ac-note" style="margin:0;padding-left:1.2em"><li>保存するのはメールアドレスだけです（住所・電話番号などは預かりません）。</li><li>マイページからいつでも退会（データの削除）ができます。</li></ul>
+</div>
+<div class="ac-card" id="ac2" hidden>
+  <h2>メールを送りました</h2>
+  <p><b id="sentTo"></b> に届いたメールの「ログインする」ボタンを押してください。この画面でコードを入れてもログインできます。</p>
+  <form id="f2" novalidate><label for="cd">メールに書かれた6桁のコード</label>
+  <input id="cd" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin:6px 0 12px">
+  <button class="ac-btn" id="b2" type="submit">ログインする</button></form>
+  <div id="m2" class="ac-msg" hidden></div>
+  <details class="ac-note"><summary style="cursor:pointer;font-weight:700">メールが届かないときは</summary><ul style="padding-left:1.2em;margin:6px 0 0">
+    <li>迷惑メールフォルダを確認してください（送信元：no-reply@laurier-shop.com）。</li>
+    <li>メールアドレスの打ち間違いがないか確認してください。</li>
+    <li>URL・コードの有効期限は15分です。</li></ul></details>
+  <button class="ac-btn sub" id="again" type="button" disabled>もう一度メールを送る</button>
+  <button class="ac-btn sub" id="back" type="button">メールアドレスを変える</button>
+</div></div>`, `${api}
+var email = '', timer;
+api('me').then(function (j) { if (j._s === 200) { $('acInMail').textContent = j.email + ' でログインしています。'; $('acIn').hidden = false; $('ac1').hidden = true; } });
+function cool() { var n = 60, b = $('again'); b.disabled = true; clearInterval(timer); timer = setInterval(function () { n--; b.textContent = n > 0 ? 'もう一度メールを送る（' + n + '秒後）' : 'もう一度メールを送る'; if (n <= 0) { b.disabled = false; clearInterval(timer); } }, 1000); }
+function send() {
+  var b = $('b1'); b.disabled = true; msg($('m1'), '');
+  return api('request', { email: email }).then(function (j) {
+    b.disabled = false;
+    if (j._s !== 200) { msg($('ac2').hidden ? $('m1') : $('m2'), j.error || 'エラーが起きました'); return; }
+    $('sentTo').textContent = email; $('ac1').hidden = true; $('ac2').hidden = false; $('cd').value = ''; $('cd').focus(); cool();
+  });
+}
+$('f1').addEventListener('submit', function (e) { e.preventDefault(); email = $('em').value.trim(); if (!/^\\S+@\\S+\\.\\S+$/.test(email)) { msg($('m1'), 'メールアドレスの形を確認してください'); return; } send(); });
+$('again').addEventListener('click', function () { msg($('m2'), ''); send().then(function () { if ($('m2').hidden) msg($('m2'), 'メールをもう一度送りました', true); }); });
+$('back').addEventListener('click', function () { $('ac2').hidden = true; $('ac1').hidden = false; $('em').focus(); });
+$('cd').addEventListener('input', function () { this.value = this.value.replace(/\\D/g, '').slice(0, 6); if (this.value.length === 6) $('f2').requestSubmit ? $('f2').requestSubmit() : null; });
+$('f2').addEventListener('submit', function (e) { e.preventDefault(); var c = $('cd').value; if (c.length !== 6) { msg($('m2'), '6桁のコードを入れてください'); return; }
+  $('b2').disabled = true; api('verify', { email: email, code: c }).then(function (j) { $('b2').disabled = false; if (j._s === 200) location.href = '/mypage/'; else msg($('m2'), j.error || 'エラーが起きました'); }); });`);
+
+  page('/login/verify/', 'ログイン中…｜ローリエ本舗', [['TOP', '/'], ['ログイン', '/login/']], `<div class="ac"><div class="ac-card">
+  <h1 id="vt">ログインしています…</h1><div id="vm" class="ac-msg" hidden></div>
+  <a class="ac-btn" id="vb" href="/login/" hidden>ログイン画面へ</a></div></div>`, `${api}
+var t = (location.hash.match(/[#&]t=([\\w-]+)/) || [])[1];
+try { history.replaceState(null, '', location.pathname); } catch (e) {}
+if (!t) { $('vt').textContent = 'ログインできませんでした'; msg($('vm'), 'URLが正しくありません。メールのボタンからもう一度開くか、ログイン画面でコードを入れてください。'); $('vb').hidden = false; }
+else api('verify', { token: t }).then(function (j) {
+  if (j._s === 200) { location.replace('/mypage/'); return; }
+  $('vt').textContent = 'ログインできませんでした'; msg($('vm'), j.error || 'エラーが起きました'); $('vb').hidden = false; });`);
+
+  page('/mypage/', 'マイページ｜ローリエ本舗', [['TOP', '/'], ['マイページ', '/mypage/']], `<div class="ac"><div class="ac-card" id="mp" hidden>
+  <h1>マイページ</h1>
+  <div><div class="ac-row"><span>メールアドレス</span><b id="mpMail"></b></div><div class="ac-row"><span>登録日</span><b id="mpSince"></b></div></div>
+  <p class="ac-note">カードのお気に入り機能は準備中です。</p>
+  <button class="ac-btn sub" id="out" type="button">ログアウト</button>
+  <button class="ac-btn warn" id="del" type="button">退会する（データを削除）</button>
+  <div id="delBox" class="ac-msg err" hidden style="display:flex;flex-direction:column;gap:10px">本当に退会しますか？ メールアドレスとログイン情報がすべて削除され、元に戻せません。
+    <button class="ac-btn warn" id="delYes" type="button" style="background:#c23b3b;color:#fff;border:0">退会する</button><button class="ac-btn sub" id="delNo" type="button">やめる</button></div>
+  <div id="mm" class="ac-msg" hidden></div>
+</div></div>`, `${api}
+api('me').then(function (j) {
+  if (j._s === 401) { location.replace('/login/'); return; }
+  if (j._s !== 200) { msg($('mm'), j.error || 'エラーが起きました'); $('mp').hidden = false; return; }
+  $('mpMail').textContent = j.email; var d = new Date(j.since); $('mpSince').textContent = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; $('mp').hidden = false; });
+$('out').addEventListener('click', function () { api('logout', {}).then(function () { location.href = '/'; }); });
+$('del').addEventListener('click', function () { $('delBox').hidden = false; $('del').hidden = true; });
+$('delNo').addEventListener('click', function () { $('delBox').hidden = true; $('del').hidden = false; });
+$('delYes').addEventListener('click', function () { api('delete', {}).then(function (j) { if (j._s === 200) location.href = '/'; else msg($('mm'), j.error || 'エラーが起きました'); }); });`);
 }
 
 // ---------- 本店：PSA10 高額買取ランキング /honten/psa10/ とキャラ・ポケモン別 /honten/psa10/{ID}/ ----------

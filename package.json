@@ -2,6 +2,14 @@
   "name": "laurier-shop",
   "private": true,
   "description": "ローリエ本舗 買取表サイト（node build.mjs で public/ を生成）",
-  "scripts": { "build": "node build.mjs", "test-build": "FIXTURE_DIR=tools/fixture node build.mjs" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "build": "node build.mjs",
+    "test-build": "FIXTURE_DIR=tools/fixture node build.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@netlify/database": "^2.0.4"
+  }
 }
