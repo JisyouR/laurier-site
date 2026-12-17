@@ -274,6 +274,7 @@ async function main() {
     sitemap.map(([p, lm, cf, pr]) => `  <url><loc>${esc(ORIGIN + p)}</loc><lastmod>${lm}</lastmod><changefreq>${cf}</changefreq><priority>${pr}</priority></url>`).join('\n') +
     '\n</urlset>\n';
   write(path.join(OUT, 'sitemap.xml'), xml);
+  addAccountLinks();
   console.log(`完了：作品ページ ${nTitles}／ランキング ${shops.reduce((a, s) => a + (s.nRank || 0), 0)}／キャラ ${shops.reduce((a, s) => a + (s.nChara || 0), 0)}／PSA10別 ${shops.reduce((a, s) => a + (s.nPsa || 0), 0)}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
 }
 
@@ -1158,6 +1159,26 @@ ${row('X', `<a href="https://x.com/${t.x}" target="_blank" rel="noopener">@${t.x
   sitemap.push([url, TODAY, 'monthly', '0.4']);
 }
 
+// 全ページのヘッダーに「ログイン・会員登録」（ログイン中は「マイページ」）、フッターに文字のリンクを足す
+// ログイン中かどうかは、ログインしたときに付く目印の Cookie（ls_in=1）で見分ける（サーバーには問い合わせない）
+const ME_ICON = '<a class="g-me" href="/login/" style="flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;height:34px;padding:0 10px;border:1px solid #2f63b8;border-radius:999px;background:#fff;color:#2f63b8;font-size:10px;font-weight:800;line-height:1.25;text-decoration:none;white-space:nowrap"><span>ログイン</span><span>新規登録</span></a>' +
+  '<script>try{if(/(^|; )ls_in=1/.test(document.cookie))document.querySelectorAll(".g-me").forEach(function(m){m.href="/mypage/";m.innerHTML="<span>マイ</span><span>ページ</span>";m.style.background="#2f63b8";m.style.color="#fff"})}catch(e){}</script>';
+function addAccountLinks() {
+  let n = 0;
+  const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const f = path.join(d, e.name);
+    if (e.isDirectory()) walk(f);
+    else if (e.name.endsWith('.html')) {
+      let h = fs.readFileSync(f, 'utf8');
+      if (h.includes('g-me') || !h.includes('class="g-nav"')) continue;
+      h = h.replace(/(<div class="g-nav">[\s\S]*?)(<a class="g-x g-xi" href="https:\/\/x\.com)/, '$1' + ME_ICON + '$2')
+        .replace(/(<small class="g-copy">)/, '$1<a href="/login/" style="color:inherit;text-decoration:underline">ログイン・新規登録</a>　');
+      fs.writeFileSync(f, h); n++;
+    } } };
+  walk(OUT);
+  console.log(`  ヘッダーにログインを追加：${n}ページ`);
+}
+
 // ---------- ログイン（/login/・/login/verify/・/mypage/）。検索には出さない。まだサイトからリンクしない ----------
 const ACCOUNT_CSS = `<style>
 .ac { max-width: 440px; margin: 0 auto; }
@@ -1196,7 +1217,7 @@ function msg(el, t, ok) { el.textContent = t || ''; el.className = 'ac-msg ' + (
   page('/login/', 'ログイン｜ローリエ本舗', [['TOP', '/'], ['ログイン', '/login/']], `<div class="ac">
 <div class="ac-card" id="acIn" hidden><h2>ログイン中です</h2><p id="acInMail"></p><a class="ac-btn" href="/mypage/">マイページへ</a></div>
 <div class="ac-card" id="ac1">
-  <h1>ログイン・会員登録</h1>
+  <h1>ログイン・新規登録</h1>
   <p>メールアドレスを入れると、ログイン用のURLとコードが届きます。パスワードは要りません。初めての方も同じ手順で登録できます。</p>
   <form id="f1" novalidate><label for="em">メールアドレス</label>
   <input id="em" type="email" inputmode="email" autocomplete="email" placeholder="例：laurier@example.com" required style="margin:6px 0 12px">

@@ -22,6 +22,9 @@ const cookieOf = (req, name) => {
   return m ? decodeURIComponent(m[1]) : '';
 };
 const setCookie = (val, maxAge) => `${COOKIE}=${val}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+// 画面の表示切り替え用の目印（中身はただの 1。ログインの証明には使わない）
+const markCookie = on => `ls_in=${on ? 1 : ''}; Path=/; Secure; SameSite=Lax; Max-Age=${on ? SESSION_DAYS * 86400 : 0}`;
+const withCookies = (res, on, tok) => { res.headers.append('set-cookie', setCookie(on ? tok : '', on ? SESSION_DAYS * 86400 : 0)); res.headers.append('set-cookie', markCookie(on)); return res; };
 
 export function mailBody(origin, token, code) {
   const url = `${origin}/login/verify/#t=${token}`;
@@ -51,7 +54,7 @@ async function newSession(db, memberId) {
   const tok = rand(32);
   await db`INSERT INTO sessions (member_id, token_hash, expires_at) VALUES (${memberId}, ${sha(tok)}, now() + make_interval(days => ${SESSION_DAYS}))`;
   await db`UPDATE members SET last_login_at = now() WHERE id = ${memberId}`;
-  return json({ ok: true }, 200, { 'set-cookie': setCookie(tok, SESSION_DAYS * 86400) });
+  return withCookies(json({ ok: true }), true, tok);
 }
 async function memberOf(db, req) {
   const tok = cookieOf(req, COOKIE);
@@ -106,13 +109,13 @@ export async function handle(req, { db, sendMail, origin, ip = '' }) {
 
   if (route === 'me' && req.method === 'GET') {
     const m = await memberOf(db, req);
-    return m ? json({ email: m.email, since: m.created_at }) : json({ error: 'not logged in' }, 401);
+    return m ? json({ email: m.email, since: m.created_at }) : withCookies(json({ error: 'not logged in' }, 401), false);
   }
 
   if (route === 'logout' && req.method === 'POST') {
     const tok = cookieOf(req, COOKIE);
     if (tok) await db`DELETE FROM sessions WHERE token_hash = ${sha(tok)}`;
-    return json({ ok: true }, 200, { 'set-cookie': setCookie('', 0) });
+    return withCookies(json({ ok: true }), false);
   }
 
   if (route === 'delete' && req.method === 'POST') {   // 退会：会員とログイン中の端末をすべて消す
@@ -120,7 +123,7 @@ export async function handle(req, { db, sendMail, origin, ip = '' }) {
     if (!m) return json({ error: 'not logged in' }, 401);
     await db`DELETE FROM login_codes WHERE email = ${m.email}`;
     await db`DELETE FROM members WHERE id = ${m.id}`;
-    return json({ ok: true }, 200, { 'set-cookie': setCookie('', 0) });
+    return withCookies(json({ ok: true }), false);
   }
 
   return json({ error: 'not found' }, 404);
