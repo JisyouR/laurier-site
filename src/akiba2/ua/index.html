@@ -371,6 +371,11 @@
   .cd .name2 a { color: inherit; text-decoration: none; }
   .cd .name2 a:hover { text-decoration: underline; }
   .lb-more { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 12px auto 2px; min-height: 44px; padding: 10px 22px; border-radius: 999px; background: #fff; color: #0f172a; font-size: 14px; font-weight: bold; text-decoration: none; box-shadow: 0 2px 10px rgba(0,0,0,.35); -webkit-tap-highlight-color: transparent; }
+  .lb-acts { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 12px auto 2px; }
+  .lb-acts .lb-more { margin: 0; }
+  .lb-fav { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 10px 18px; border: 0; border-radius: 999px; background: #fff; color: #d6336c; font-size: 14px; font-weight: bold; font-family: inherit; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.35); -webkit-tap-highlight-color: transparent; }
+  .lb-fav.on { background: #d6336c; color: #fff; }
+  .lb-fav:active { transform: scale(.97); }
   .lb-more:active { transform: scale(.97); background: #e2e8f0; }
   .lb-more svg { width: 16px; height: 16px; fill: #dc2626; flex: 0 0 auto; }
   /* 検索エンジン向けに最初から入れてある一覧（読み込み後は通常の表示に置き換わる） */
@@ -568,7 +573,7 @@
     <div class="m" id="lbModel"></div>
     <div class="n" id="lbName"></div>
     <div class="p" id="lbPrice"></div>
-    <a class="lb-more" id="lbMore" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.6 9 11.6l4 4 6.6-6.6H15V7h8v8h-2V10.4l-8 8-4-4-4.6 4.6z"/></svg>詳細・価格推移を見る</a>
+    <div class="lb-acts"><a class="lb-more" id="lbMore" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.6 9 11.6l4 4 6.6-6.6H15V7h8v8h-2V10.4l-8 8-4-4-4.6 4.6z"/></svg>詳細・価格推移を見る</a><button type="button" class="lb-fav" id="lbFav">♡ お気に入り</button></div>
     <div class="pos" id="lbPos"></div>
   </div>
   <div class="lb-chart" id="lbChart" hidden></div>
@@ -1296,6 +1301,7 @@
     document.getElementById('lbModel').textContent = [showCategory ? c.cat : '', c.model].filter(Boolean).join('　');
     document.getElementById('lbName').textContent = c.name + (c.rarity ? '（' + c.rarity + '）' : '');
     document.getElementById('lbMore').href = cardUrl(c);
+    if (window.__lbFav) window.__lbFav(cardUrl(c));
     document.getElementById('lbPrice').textContent = formatPrice(c.price);
     document.getElementById('lbPos').textContent = `${i + 1} / ${shown.length}`;
     renderChart(currentView === 'changes' ? c : null); // 推移グラフは価格変動ページから開いたときだけ
@@ -1619,6 +1625,39 @@
   showSkeleton();
   route();
   loadData(false);
+</script>
+<script>
+/* お気に入り（拡大表示の「♡ お気に入り」ボタン）。ログイン中はサーバーに保存、未ログインならログイン画面へ */
+(function () {
+  var b = document.getElementById('lbFav'); if (!b) return;
+  var inn = /(^|; )ls_in=1/.test(document.cookie), keys = null, cur = '';
+  function show() { var on = !!(keys && keys.indexOf(cur) >= 0); b.classList.toggle('on', on); b.textContent = on ? '♥ 登録済み' : '♡ お気に入り'; }
+  function load() {
+    if (keys || !inn) return;
+    try { var c = JSON.parse(sessionStorage.getItem('favk') || 'null'); if (c && Date.now() - c.t < 300000) { keys = c.k; show(); return; } } catch (e) {}
+    keys = [];
+    fetch('/api/fav', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j) return; keys = j.items.map(function (x) { return x.k; });
+      try { sessionStorage.setItem('favk', JSON.stringify({ t: Date.now(), k: keys })); } catch (e) {}
+      show();
+    }).catch(function () {});
+  }
+  window.__lbFav = function (url) { cur = String(url || '').replace(/^https?:\/\/[^\/]+/, '').replace(/^\/|\/$/g, ''); load(); show(); };
+  b.addEventListener('click', function () {
+    if (!inn) { try { localStorage.setItem('ls_next', location.pathname); } catch (e) {} location.href = '/login/?next=' + encodeURIComponent(location.pathname); return; }
+    if (!cur) return;
+    var on = !(keys && keys.indexOf(cur) >= 0); b.disabled = true;
+    fetch('/api/fav/set', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ k: cur, on: on }) })
+      .then(function (r) { return r.json().then(function (j) { return [r, j]; }); }).then(function (x) {
+        b.disabled = false;
+        if (x[0].status === 401) { location.href = '/login/?next=' + encodeURIComponent(location.pathname); return; }
+        if (!x[0].ok) { b.textContent = x[1].error || 'エラー'; return; }
+        keys = keys || []; if (on) keys.push(cur); else keys = keys.filter(function (k) { return k !== cur; });
+        try { sessionStorage.setItem('favk', JSON.stringify({ t: Date.now(), k: keys })); } catch (e) {}
+        show();
+      }).catch(function () { b.disabled = false; });
+  });
+})();
 </script>
 </body>
 </html>
