@@ -1401,12 +1401,16 @@ async function lotteryData() {
     if (!spec.definitions) console.log('  [supabase] 表の一覧を取れません：' + JSON.stringify(spec).slice(0, 200));
   } catch (e) { console.log('  [supabase] 表の一覧を取れません：' + e.message); }
   const d = { lotteries: await all(tl), products: await all(tp).catch(e => { console.log('  [supabase] ' + e.message); return []; }), shops: await all(ts).catch(e => { console.log('  [supabase] ' + e.message); return []; }) };
+  for (const [n, rows] of Object.entries(d)) if (rows[0]) console.log(`  [supabase] ${n} の列：` + Object.keys(rows[0]).map(k => k + (rows.some(r => r[k] != null && r[k] !== '') ? '' : '(空)')).join(', '));
+  for (const k of ['area', 'region', 'method', 'apply_method', 'label', 'kind', 'status']) { const v = [...new Set(d.lotteries.map(r => r[k]).filter(x => x != null))]; if (v.length) console.log(`  [supabase] lotteries.${k} の値：` + v.slice(0, 20).join(' / ')); }
+  for (const k of ['genre', 'category']) { const v = [...new Set(d.products.map(r => r[k]).filter(x => x != null))]; if (v.length) console.log(`  [supabase] products.${k} の値：` + v.join(' / ')); }
   console.log(`  [supabase] 件数：${tl} ${d.lotteries.length}／${tp} ${d.products.length}／${ts} ${d.shops.length}`);
   return d;
 }
 const cardHash = k => { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
 const pick = (o, ...names) => { for (const n of names) if (o && o[n] != null && o[n] !== '') return o[n]; return null; };
 const GENRES = { pokemon: 'ポケカ', onepiece: 'ワンピース', yugioh: '遊戯王', duelmasters: 'デュエマ', dragonball: 'ドラゴンボール', unionarena: 'ユニアリ', weiss: 'ヴァイス', other: 'その他' };
+const AREAS = { national: '全国・通販', nationwide: '全国・通販', online: '全国・通販', all: '全国', hokkaido: '北海道', tohoku: '東北', kanto: '関東', chubu: '中部', kansai: '関西', kinki: '関西', chugoku: '中国', shikoku: '四国', kyushu: '九州', okinawa: '沖縄', local: '店舗限定', store: '店舗限定' };
 const METHODS = { web: 'Web応募', app: 'アプリ応募', store: '店頭応募', line: 'LINE応募', x: 'X応募', twitter: 'X応募', mail: 'メール応募' };
 function lotteryRows(d) {
   const byId = rows => new Map(rows.map(r => [String(pick(r, 'id', 'uuid')), r]));
@@ -1432,7 +1436,7 @@ function lotteryRows(d) {
       end: pick(l, 'end_at', 'ends_at', 'apply_end', 'end_date', 'deadline', 'close_at'),
       result: pick(l, 'result_at', 'announce_at', 'result_date'),
       method: m ? (METHODS[String(m).toLowerCase()] || String(m)) : null,
-      area: pick(l, 'area', 'region', 'area_label'),
+      area: (a => a ? (AREAS[String(a).toLowerCase()] || String(a)) : null)(pick(l, 'area', 'region', 'area_label')),
       url: pick(l, 'apply_url', 'url', 'source_url', 'link'),
       hidden: pick(l, 'is_hidden', 'hidden', 'deleted_at') ? true : (l.published === false || l.is_published === false),
     };
