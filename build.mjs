@@ -1448,9 +1448,11 @@ async function buildLottery(s, sitemap) {
   const jst = t => new Date(new Date(t).getTime() + 9 * 3600e3);
   const fmt = (t, time) => { if (!t) return ''; const j = jst(t); return `${j.getUTCMonth() + 1}/${j.getUTCDate()}(${wd[j.getUTCDay()]})` + (time ? ` ${String(j.getUTCHours()).padStart(2, '0')}:${String(j.getUTCMinutes()).padStart(2, '0')}` : ''); };
   const pUrl = x => `/chusen/p/${x.pKey}/`, sUrl = x => `/chusen/s/${x.sKey}/`;
+  const okImg = u => /^https:\/\//.test(String(u || ''));
+  const thumb = (x, cls) => okImg(x.image) ? `<span class="${cls}"><img src="${esc(x.image)}" alt="${esc(x.product)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('ph');this.parentNode.textContent='${esc(x.genreName)}'"></span>` : `<span class="${cls} ph" aria-hidden="true">${esc(x.genreName)}</span>`;
   const card = (x, hide) => `<article class="lt" data-g="${esc(x.genre)}" data-s="${esc(x.start || '')}" data-e="${esc(x.end || '')}">
   <div class="lt-top"><span class="lt-g">${esc(x.genreName)}</span><span class="lt-st"></span></div>
-  ${hide === 'p' ? '' : `<h3><a href="${pUrl(x)}">${esc(x.product)}</a></h3>`}
+  ${hide === 'p' ? '' : `<a class="lt-hd" href="${pUrl(x)}">${thumb(x, 'lt-th')}<h3>${esc(x.product)}</h3></a>`}
   <p class="lt-shop">${hide === 's' ? '' : `<a href="${sUrl(x)}">${esc(x.shop)}</a>`}${x.label ? ` <span>${esc(x.label)}</span>` : ''}</p>
   <dl><div><dt>受付</dt><dd>${x.start ? fmt(x.start) + ' 〜 ' : ''}<b>${x.end ? fmt(x.end, true) : '終了日未定'}</b></dd></div>${x.result ? `<div><dt>発表</dt><dd>${fmt(x.result)}</dd></div>` : ''}</dl>
   <div class="lt-foot">${x.method ? `<span>${esc(x.method)}</span>` : ''}${x.area ? `<span>${esc(x.area)}</span>` : ''}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener nofollow">応募ページ ↗</a>` : ''}</div>
@@ -1466,7 +1468,12 @@ async function buildLottery(s, sitemap) {
 .lt{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 8px rgba(109,74,166,.05)}
 .lt-top{display:flex;justify-content:space-between;align-items:center}.lt-g{font-size:11px;font-weight:800;color:#6d4aa6;background:#ede9fe;padding:2px 9px;border-radius:999px}
 .lt-st{font-size:12px;font-weight:900;color:#2e9e75}.lt-st.soon{color:#dc2626}.lt-st.up{color:#2f63b8}.lt-st.end{color:#9a96ab}
-.lt h3{font-size:15px;line-height:1.5;margin:2px 0 0;padding:0;border:0}.lt h3 a{color:#1e1b2e;text-decoration:none}.lt-shop{font-size:13px;font-weight:700;margin:0;min-height:1px}.lt-shop a{color:#3d3a52;text-decoration:underline;text-decoration-color:#d9d4e8}.lt-shop span{font-size:11px;font-weight:700;color:#6b6780;background:#f1eff7;padding:1px 7px;border-radius:6px;margin-left:4px}
+.lt h3{font-size:15px;line-height:1.5;margin:0;padding:0;border:0;color:#1e1b2e;min-width:0}.lt-hd{display:flex;gap:10px;align-items:center;text-decoration:none;margin-top:2px}
+.lt-th{flex:none;width:64px;height:64px;border-radius:10px;background:#f6f3fc;border:1px solid #e7e3f1;overflow:hidden;display:flex;align-items:center;justify-content:center}.lt-th img,.lt-hero img{width:100%;height:100%;object-fit:contain;display:block}
+.lt-th.ph,.lt-hero.ph{font-size:10px;line-height:1.3;text-align:center;padding:2px;box-sizing:border-box;font-weight:800;color:#6d4aa6;background:linear-gradient(135deg,#ede9fe,#e8eefb)}
+.lt-pd{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:14px;margin-bottom:6px}.lt-pd .lt-info{border:0;padding:0;margin:0;flex:1;min-width:0}
+.lt-hero{flex:none;width:120px;height:120px;border-radius:12px;background:#f6f3fc;border:1px solid #e7e3f1;overflow:hidden;display:flex;align-items:center;justify-content:center}.lt-hero.ph{font-size:14px}
+@media(min-width:700px){.lt-hero{width:180px;height:180px}}.lt-shop{font-size:13px;font-weight:700;margin:0;min-height:1px}.lt-shop a{color:#3d3a52;text-decoration:underline;text-decoration-color:#d9d4e8}.lt-shop span{font-size:11px;font-weight:700;color:#6b6780;background:#f1eff7;padding:1px 7px;border-radius:6px;margin-left:4px}
 .lt dl{margin:2px 0;font-size:12.5px;color:#3d3a52}.lt dl div{display:flex;gap:8px}.lt dt{color:#9a96ab;flex:none}.lt dd{margin:0}.lt dd b{color:#1e1b2e}
 .lt-foot{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:6px}.lt-foot span{font-size:11px;font-weight:700;color:#6b6780;border:1px solid #e7e3f1;border-radius:6px;padding:2px 7px}
 .lt-foot a{margin-left:auto;font-size:13px;font-weight:900;color:#fff;background:linear-gradient(90deg,#6d4aa6,#2f63b8);padding:8px 14px;border-radius:10px;text-decoration:none}
@@ -1474,7 +1481,7 @@ async function buildLottery(s, sitemap) {
 #closed .lt,.lt.is-end{opacity:.7}
 .lt-info{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:14px;font-size:13px;line-height:1.9;color:#3d3a52;margin-bottom:6px}.lt-info b{color:#1e1b2e}
 .lt-day{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:12px 0;border-top:1px solid #e7e3f1}.lt-day:first-of-type{border-top:0}.lt-day .dt{font-size:15px;font-weight:900;color:#1e1b2e}.lt-day .dt small{display:block;font-size:11px;color:#9a96ab;font-weight:700}.lt-day .dt.sun{color:#dc2626}.lt-day .dt.sat{color:#2f63b8}
-.lt-day ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lt-day li{background:#fff;border:1px solid #e7e3f1;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6}.lt-day li a{color:#1e1b2e;font-weight:800;text-decoration:none}.lt-day li small{display:block;color:#6b6780;font-size:12px}.lt-day li i{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;margin-right:6px}.lt-day li i.e{background:#fdeaea;color:#dc2626}.lt-day li i.s{background:#e8eefb;color:#2f63b8}
+.lt-day ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lt-day li{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e7e3f1;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6}.lt-day li .lt-th{width:48px;height:48px}.lt-day li>div{min-width:0}.lt-day li a{color:#1e1b2e;font-weight:800;text-decoration:none}.lt-day li small{display:block;color:#6b6780;font-size:12px}.lt-day li i{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;margin-right:6px}.lt-day li i.e{background:#fdeaea;color:#dc2626}.lt-day li i.s{background:#e8eefb;color:#2f63b8}
 .lt-links{display:flex;flex-wrap:wrap;gap:6px}.lt-links a{font-size:12.5px;font-weight:700;color:#3d3a52;background:#fff;border:1px solid #e7e3f1;border-radius:999px;padding:6px 12px;text-decoration:none}
 </style>`;
   const STATUS_JS = `(function(){var now=Date.now();[].forEach.call(document.querySelectorAll('.lt'),function(a){var s=Date.parse(a.getAttribute('data-s')),e=Date.parse(a.getAttribute('data-e')),t=a.querySelector('.lt-st'),d;
@@ -1519,7 +1526,7 @@ ${sec('closed', '受付が終わった抽選', closed, '')}`, '0.7');
       `${x.product}の抽選販売・予約情報。${o ? `現在${o}件が受付中${shops.length ? '（' + shops.slice(0, 4).join('・') + 'など）' : ''}。` : '現在受付中の抽選はありません。'}締切・応募方法をまとめています。`,
       TOP.concat([[x.product, pUrl(x)]]),
       `<h1>${esc(x.product)}の抽選・予約情報</h1>${nav('')}
-<div class="lt-info">${o ? `<b>${esc(x.product)}</b>の抽選は、現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : `<b>${esc(x.product)}</b>の抽選は、現在受付中のものはありません。`}${u ? `これから始まる抽選が ${u}件 あります。` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${esc(String(x.price))}${/^\d+$/.test(String(x.price)) ? '円' : ''}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div>
+<div class="lt-pd">${thumb(x, 'lt-hero')}<div class="lt-info">${o ? `<b>${esc(x.product)}</b>の抽選は、現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : `<b>${esc(x.product)}</b>の抽選は、現在受付中のものはありません。`}${u ? `これから始まる抽選が ${u}件 あります。` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${esc(String(x.price))}${/^\d+$/.test(String(x.price)) ? '円' : ''}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div></div>
 <h2>抽選・予約の一覧<small>${list.length}件</small></h2>${grid(order(list), 'p')}
 ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-links">${others.map(y => `<a href="${pUrl(y)}">${esc(y.product)}</a>`).join('')}</div>` : ''}`, '0.6');
   }
@@ -1542,7 +1549,7 @@ ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-
   const dayHtml = [...days.keys()].sort().map(k => {
     const j = new Date(k + 'T00:00:00Z'), w = j.getUTCDay(), items = days.get(k).sort((a, b) => a[2] - b[2]);
     return `<div class="lt-day"><div class="dt${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}">${j.getUTCMonth() + 1}/${j.getUTCDate()}<small>${wd[w]}曜日${k === today ? '・今日' : ''}</small></div><ul>${items.map(([kind, x, t]) =>
-      `<li><i class="${kind}">${kind === 'e' ? '締切 ' + fmt(t, true).split(' ')[1] : '受付開始'}</i><a href="${pUrl(x)}">${esc(x.product)}</a><small>${esc(x.shop)}${x.method ? '・' + esc(x.method) : ''}</small></li>`).join('')}</ul></div>`;
+      `<li>${thumb(x, 'lt-th')}<div><i class="${kind}">${kind === 'e' ? '締切 ' + fmt(t, true).split(' ')[1] : '受付開始'}</i><a href="${pUrl(x)}">${esc(x.product)}</a><small>${esc(x.shop)}${x.method ? '・' + esc(x.method) : ''}</small></div></li>`).join('')}</ul></div>`;
   }).join('\n');
   out('/chusen/calendar/', `トレカ抽選の締切カレンダー【${mdj(TODAY)}更新】｜ポケカ・ワンピース・ユニアリ｜ローリエ本舗`,
     'ポケモンカード・ワンピースカードなどの抽選販売の締切日と受付開始日を、日付ごとにまとめたカレンダーです。', TOP.concat([['締切カレンダー', '/chusen/calendar/']]),
