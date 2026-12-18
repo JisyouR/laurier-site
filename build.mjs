@@ -530,6 +530,8 @@ function daysBefore(n) { const d = new Date(TODAY + 'T00:00:00+09:00'); d.setDat
 // ---------- お気に入り：一覧ページ用のカードデータ（/data/fav/<番号>.json）----------
 // キー＝カードページの場所（例：akiba2/ua/c/10429）。値＝[名前, レアリティ, 型番, 画像, 価格|null, 7日分の価格(8点), 店, ページ]
 const FAV = new Map();
+let FAV_START = Infinity;   // 価格の記録がいちばん古い日
+const dayNum = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? Math.round(Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5) : 0; };
 function favHash(k) { let h = 5381; for (let i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h % 64; }
 function favCollect(s, c, H, days) {
   const key = cardUrl(s, c).replace(/^\/|\/$/g, '');
@@ -540,12 +542,17 @@ function favCollect(s, c, H, days) {
     for (let i = 7; i >= 1; i--) sp.push(priceAt(H, days, daysBefore(i)));
     sp.push(price != null ? price : priceAt(H, days, TODAY));
   }
-  FAV.set(key, [c.name, c.rarity || '', c.model || '', c.imageUrl ? small(c.imageUrl, 160) : '', price, sp, s.shop, s.page || '']);
+  // 9番目：価格が変わった日の記録 [[日の番号, 価格]...]（資産推移のグラフ用。日の番号＝1970/1/1からの日数）
+  const hist = H && H.length && days ? H.map(([di, p]) => [dayNum(days[di]), p]).filter(x => x[0] > 0 && typeof x[1] === 'number') : null;
+  if (hist && hist.length && hist[0][0] < FAV_START) FAV_START = hist[0][0];
+  const row = [c.name, c.rarity || '', c.model || '', c.imageUrl ? small(c.imageUrl, 160) : '', price, sp, s.shop, s.page || ''];
+  if (hist && hist.length) row.push(hist);
+  FAV.set(key, row);
 }
 function writeFavData() {
   const shards = Array.from({ length: 64 }, () => ({}));
   for (const [k, v] of FAV) shards[favHash(k)][k] = v;
-  shards.forEach((o, i) => write(path.join(OUT, 'data', 'fav', i + '.json'), JSON.stringify({ updated: TODAY, cards: o })));
+  shards.forEach((o, i) => write(path.join(OUT, 'data', 'fav', i + '.json'), JSON.stringify({ updated: TODAY, start: isFinite(FAV_START) ? FAV_START : dayNum(TODAY), cards: o })));
   console.log(`  お気に入り用データ：${FAV.size}枚`);
 }
 // カードページの「お気に入りに追加」ボタン
@@ -1321,55 +1328,27 @@ function buildFavorites(s) {
 .fv-ed .fv-del{width:auto;height:auto;border:0;background:none;color:#d9534f;font-size:12.5px;text-decoration:underline;margin-left:auto}
 .fv-ed .fv-ok{width:auto;padding:0 14px;background:#6d4aa6;color:#fff;border-color:#6d4aa6;font-size:13px}
 .fv-empty{text-align:center;padding:40px 16px;color:#5b5675;font-size:14px;line-height:1.8}
+.fv-tabs{display:flex;background:#ebe7f5;border-radius:12px;padding:4px;margin-bottom:12px}
+.fv-tabs button{flex:1;height:38px;border:0;border-radius:9px;background:none;font-family:inherit;font-size:13.5px;font-weight:800;color:#6b6780;cursor:pointer}
+.fv-tabs button.on{background:#fff;color:#6d4aa6;box-shadow:0 1px 4px rgba(109,74,166,.18)}
+.fv-more{display:block;margin-top:12px;padding:0;border:0;background:none;color:#fff;font-family:inherit;font-size:12.5px;font-weight:800;opacity:.95;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.fc{background:#fff;border:1px solid #e7e3f1;border-radius:18px;padding:16px 14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(109,74,166,.06)}
+.fc-h{text-align:center}.fc-h small{display:block;font-size:13px;font-weight:800;color:#1e1b2e}
+.fc-h b{display:block;font-size:clamp(26px,8vw,32px);font-weight:900;line-height:1.25;font-variant-numeric:tabular-nums;margin-top:2px}.fc-h b.eq{color:#1e1b2e}
+.fc-h b span{font-size:.55em;margin-left:3px}.fc-h b i{font-style:normal;font-size:.42em;font-weight:800;margin-left:8px;padding:3px 8px;border-radius:999px;background:#f1eff7;vertical-align:middle}
+.fc-h p{margin:2px 0 8px;font-size:12px;color:#6b6780;min-height:18px;font-variant-numeric:tabular-nums}.fc-h p strong{color:#1e1b2e}
+.fc-w{touch-action:pan-y;cursor:crosshair}.fc-w svg{display:block;width:100%;height:auto}
+.fc-p{display:flex;gap:6px;margin-top:10px}.fc-p button{flex:1;height:34px;border:0;border-radius:8px;background:none;font-family:inherit;font-size:12.5px;font-weight:800;color:#6d4aa6;cursor:pointer}
+.fc-p button.on{background:#6d4aa6;color:#fff}
+.fc-note{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:#7a7494}
+.fc-g{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 2px;font-size:13.5px;font-weight:700;color:#1e1b2e}.fc-g+.fc-g{border-top:1px solid #f1eff7}
+.fc-g small{margin-left:8px;font-size:11.5px;color:#7a7494;font-weight:700}.fc-g b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+.fc-g i{display:block;text-align:right;font-style:normal;font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums}.fc-g span:last-child{text-align:right}
+.fc-t{font-weight:900}.fc-t b{font-size:18px}
 .fv-btn{display:inline-block;margin-top:12px;background:linear-gradient(90deg,#6d4aa6,#2f63b8);color:#fff;padding:12px 22px;border-radius:12px;font-weight:800;text-decoration:none}
 </style>
 <div class="fv"><h1 style="font-size:19px;margin:4px 0 12px;color:#1e1b2e"><span style="color:#6d4aa6">♥</span> お気に入りのカード</h1><div id="fv"><p class="fv-empty">読み込み中…</p></div></div>`;
-  const script = `(function(){
-var box=document.getElementById('fv'),items=[],data={},sort='new',timers={},open='';
-function yen(n){return '¥'+Math.round(n).toLocaleString('ja-JP')}
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function hash(k){var h=5381;for(var i=0;i<k.length;i++)h=((h*33)^k.charCodeAt(i))>>>0;return h%64}
-function login(){box.innerHTML='<div class="fv-list"><div class="fv-empty">お気に入りは、ログインすると使えます。<br><a class="fv-btn" href="/login/?next=%2Ffavorites%2F">ログイン / 新規登録</a></div></div>'}
-if(!/(^|; )ls_in=1/.test(document.cookie)){login();return}
-function spark(sp,now){if(!sp&&typeof now==='number')sp=[now,now];if(!sp)return{svg:'',d:null};var v=sp.filter(function(x){return typeof x==='number'});if(v.length===1&&typeof now==='number')v=[v[0],now];if(v.length<2)return{svg:'',d:null};
- var mn=Math.min.apply(null,v),mx=Math.max.apply(null,v);if(mn===mx){mn-=1;mx+=1}var W=108,H=42,pts=[];if(sp.filter(function(x){return typeof x==='number'}).length<2)sp=v;
- sp.forEach(function(x,i){if(typeof x==='number')pts.push([(i/(sp.length-1))*(W-4)+2,(1-(x-mn)/(mx-mn))*(H-8)+4])});
- var first=v[0],last=v[v.length-1],d=last-first,col=d>0?'#2e9e75':d<0?'#d9534f':'#b4b9c6';
- return{svg:'<svg viewBox="0 0 '+W+' '+H+'"><polyline points="'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+'" fill="none" stroke="'+col+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',d:d,first:first}}
-function render(){
- if(!items.length){box.innerHTML='<div class="fv-list"><div class="fv-empty">まだお気に入りのカードがありません。<br>カードのページの「♡ お気に入りに追加」から登録できます。<br><a class="fv-btn" href="/akiba2/ua/">ユニアリ買取表を見る</a></div></div>';return}
- var rows=items.map(function(it){var c=data[it.k]||null,sp=c?spark(c[5],c[4]):{svg:'',d:null};return{it:it,c:c,sp:sp}});
- var total=0,diff=0,n=0;rows.forEach(function(r){if(r.c&&typeof r.c[4]==='number'){total+=r.c[4]*r.it.q;n+=r.it.q;if(r.sp.d!=null)diff+=r.sp.d*r.it.q}});
- var key={new:function(a,b){return String(b.it.t).localeCompare(String(a.it.t))},high:function(a,b){return((b.c&&b.c[4])||0)-((a.c&&a.c[4])||0)},up:function(a,b){return(b.sp.d||0)-(a.sp.d||0)},down:function(a,b){return(a.sp.d||0)-(b.sp.d||0)}}[sort];
- rows.sort(key);
- var base=total-diff,pct=base>0?(Math.abs(diff)/base*100).toFixed(1):null;
- box.innerHTML='<div class="fv-sum"><span class="cnt">'+items.length+'種類・'+n+'枚</span><small>総資産</small><b class="t">'+Math.round(total).toLocaleString('ja-JP')+'<span>円</span></b><small>7日間の損益</small><b class="d">'+(diff>0?'+ ':diff<0?'- ':'± ')+Math.abs(Math.round(diff)).toLocaleString('ja-JP')+'<span>円</span>'+(pct!=null?'<i>'+(diff<0?'-':diff>0?'+':'')+pct+'%</i>':'')+'</b></div>'
- +'<div class="fv-bar"><span>※ 価格は買取表の価格です（状態により減額あり）</span><select id="fvS"><option value="new">登録が新しい順</option><option value="high">買取価格が高い順</option><option value="up">値上がり順</option><option value="down">値下がり順</option></select></div>'
- +'<div class="fv-list">'+rows.map(function(r){var c=r.c,it=r.it,u='/'+it.k+'/';
-  if(!c)return'<div class="fv-r"><div></div><div class="fv-m"><p class="fv-p off">このカードは見つかりません</p><div class="fv-q"><button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div></div><div></div><div></div></div>';
-  var pr=typeof c[4]==='number'?'<p class="fv-p">'+Math.round(c[4]).toLocaleString('ja-JP')+'<small>円</small></p>':'<p class="fv-p off">現在は買取表に掲載なし</p>';
-  var d=r.sp.d,ch=d==null?'':'<div class="fv-c '+(d>0?'up':d<0?'dn':'eq')+'">'+(d>0?'+ ':d<0?'- ':'± ')+Math.abs(d).toLocaleString('ja-JP')+'円'+(r.sp.first?'('+(d<0?'-':'')+(Math.abs(d)/r.sp.first*100).toFixed(1)+'%)':'')+'</div>';
-  var row='<div class="fv-r"><a href="'+u+'">'+(c[3]?'<img src="'+esc(c[3])+'" alt="" loading="lazy">':'')+'</a><div class="fv-m">'+pr
-  +'<button class="fv-qb" data-e="'+esc(it.k)+'">所持数：'+it.q+'<i>変更</i></button>'
-  +'<a class="fv-n" href="'+u+'">'+esc(c[0])+(c[1]?' '+esc(c[1]):'')+' ['+esc(c[2])+']</a></div>'
-  +'<div class="fv-s">'+r.sp.svg+ch+'</div><a class="fv-go" href="'+u+'" aria-label="カードのページへ">›</a></div>';
-  if(open===it.k)row+='<div class="fv-ed">所持数 <button data-m="'+esc(it.k)+'" aria-label="減らす">−</button><input inputmode="numeric" value="'+it.q+'" data-i="'+esc(it.k)+'" aria-label="所持数"><button data-p="'+esc(it.k)+'" aria-label="増やす">＋</button><button class="fv-ok" data-e="'+esc(it.k)+'">閉じる</button><button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div>';
-  return row;
-}).join('')+'</div>';
- var sel=document.getElementById('fvS');sel.value=sort;sel.onchange=function(){sort=sel.value;render()};
-}
-function find(k){for(var i=0;i<items.length;i++)if(items[i].k===k)return items[i]}
-function saveQty(k,q){clearTimeout(timers[k]);timers[k]=setTimeout(function(){fetch('/api/fav/qty',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,q:q})})},600)}
-box.addEventListener('click',function(e){var t=e.target.closest('button')||e.target,k;
- if(k=t.getAttribute('data-e')){open=open===k?'':k;render();return}
- if((k=t.getAttribute('data-p'))||(k=t.getAttribute('data-m'))){var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,it.q+(t.hasAttribute('data-p')?1:-1)));saveQty(k,it.q);render()}
- else if(k=t.getAttribute('data-del')){t.disabled=true;fetch('/api/fav/set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,on:false})}).then(function(){items=items.filter(function(x){return x.k!==k});try{sessionStorage.removeItem('favk')}catch(e){}render()})}});
-box.addEventListener('change',function(e){var k=e.target.getAttribute('data-i');if(!k)return;var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,parseInt(e.target.value.replace(/\\D/g,''),10)||0));saveQty(k,it.q);render()});
-fetch('/api/fav',{credentials:'same-origin'}).then(function(r){if(r.status===401){login();throw 0}return r.json()}).then(function(j){items=j.items||[];
- var need={};items.forEach(function(it){need[hash(it.k)]=1});
- return Promise.all(Object.keys(need).map(function(n){return fetch('/data/fav/'+n+'.json').then(function(r){return r.json()}).then(function(o){for(var k in o.cards)data[k]=o.cards[k]}).catch(function(){})}))
-}).then(render).catch(function(e){if(e!==0)box.innerHTML='<div class="fv-list"><div class="fv-empty">読み込めませんでした。時間をおいてもう一度お試しください。</div></div>'});
-})();`;
+  const script = read(path.join('parts', 'favorites.js'));
   const html = rankShell(s, css, { title: 'お気に入りのカード｜ローリエ本舗', desc: 'お気に入りのカードの買取価格と値動き', url: '/favorites/',
     ld: crumbsLd([['TOP', '/'], ['マイページ', '/mypage/'], ['お気に入り', '/favorites/']]), crumbs: [['TOP', '/'], ['マイページ', '/mypage/'], ['お気に入り', '/favorites/']], body, script })
     .replace('</head>', '<meta name="robots" content="noindex,nofollow">\n</head>');
