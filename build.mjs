@@ -266,6 +266,7 @@ async function main() {
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildAccount(shops.find(x => x.dir === 'akiba2/ua/'));
+  buildAdmin();
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
@@ -1177,6 +1178,59 @@ function addAccountLinks() {
     } } };
   walk(OUT);
   console.log(`  ヘッダーにログインを追加：${n}ページ`);
+}
+
+// ---------- 管理画面（会員数など）。検索にもサイトマップにも出さない ----------
+// URLは Netlify の環境変数 ADMIN_PATH で決める（このリポジトリは公開なので、ここには書かない）。未設定なら作らない
+// データは /api/admin/stats から取る。ADMIN_EMAILS のメールでログインしている人以外には「ページが見つかりません」と出る
+function buildAdmin() {
+  const key = String(process.env.ADMIN_PATH || '').replace(/[^0-9A-Za-z_-]/g, '');
+  if (key.length < 8) { console.log('  管理画面：ADMIN_PATH が未設定なので作りません'); return; }
+  const ADMIN_PATH = '/' + key + '/';
+  const html = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>管理</title>
+<style>
+body{margin:0;background:#f4f6fb;color:#1f1d2e;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+.w{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:20px;margin:0 0 4px}.sub{font-size:12px;color:#7a7494;margin:0 0 18px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.c{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 6px rgba(31,29,46,.06)}
+.c small{display:block;font-size:12px;color:#5b5675;font-weight:700}.c b{display:block;font-size:28px;margin-top:4px}.c i{font-style:normal;font-size:12px;color:#7a7494}
+.c.big b{font-size:40px;color:#2f63b8}
+h2{font-size:15px;margin:22px 0 8px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;background:#fff;border-radius:14px;padding:12px 12px 26px;position:relative}
+.bar{flex:1;background:#4a82d0;border-radius:3px 3px 0 0;min-height:2px;position:relative}.bar span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:9px;color:#7a7494;white-space:nowrap}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:13px}
+th,td{padding:9px 10px;border-bottom:1px solid #eef2f9;text-align:left;white-space:nowrap}th{background:#eef2f9;font-size:12px}
+td.e{white-space:normal;word-break:break-all}
+.btn{border:1.5px solid #d6dff0;background:#fff;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.nf{text-align:center;padding:80px 16px;color:#5b5675}
+</style></head><body><div class="w" id="app"><p class="sub">読み込み中…</p></div>
+<script>
+(function(){
+var app=document.getElementById('app'),show=false,data=null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function d(t){if(!t)return'—';var x=new Date(t);return x.getFullYear()+'/'+(x.getMonth()+1)+'/'+x.getDate()+' '+('0'+x.getHours()).slice(-2)+':'+('0'+x.getMinutes()).slice(-2)}
+function mask(e){var p=String(e).split('@');return p[0].slice(0,2)+'***@'+(p[1]||'')}
+function card(l,v,n,cls){return'<div class="c '+(cls||'')+'"><small>'+l+'</small><b>'+v+'</b>'+(n?'<i>'+n+'</i>':'')+'</div>'}
+function render(){var j=data,m=j.members,a=j.active,l=j.logins;
+ var days=[],map={};j.daily.forEach(function(r){map[r.day]=r.n});
+ for(var i=29;i>=0;i--){var x=new Date(Date.now()+9*3600e3-i*864e5);var k=x.toISOString().slice(0,10);days.push([k,map[k]||0])}
+ var mx=Math.max.apply(null,days.map(function(r){return r[1]}).concat([1]));
+ app.innerHTML='<h1>ローリエ本舗 管理</h1><p class="sub">'+esc(j.me)+' でログイン中・'+d(j.now)+' 時点　<button class="btn" id="re">更新</button></p>'
+ +'<div class="g">'+card('会員数（合計）',m.total.toLocaleString(),'','big')+card('今日の新規',m.today)+card('7日間の新規',m.d7)+card('30日間の新規',m.d30)+'</div>'
+ +'<div class="g">'+card('1日以内に来た会員',a.a1)+card('7日以内に来た会員',a.a7)+card('30日以内に来た会員',a.a30)+'</div>'
+ +'<div class="g">'+card('今日のログインメール',l.mails_today,'7日間 '+l.mails7+'通')+card('今日のログイン',l.logins_today,'7日間 '+l.logins7+'回')+'</div>'
+ +'<h2>新規登録（30日間）</h2><div class="bars">'+days.map(function(r,i){return'<div class="bar" title="'+r[0]+'：'+r[1]+'人" style="height:'+(r[1]/mx*100)+'%">'+(i%5===4?'<span>'+r[0].slice(5).replace('-','/')+'</span>':'')+'</div>'}).join('')+'</div>'
+ +'<h2>最近登録した会員（50件）　<button class="btn" id="sh">'+(show?'メールを隠す':'メールを表示')+'</button></h2>'
+ +'<table><tr><th>メールアドレス</th><th>登録日</th><th>最終ログイン</th></tr>'+j.recent.map(function(r){return'<tr><td class="e">'+esc(show?r.email:mask(r.email))+'</td><td>'+d(r.created_at)+'</td><td>'+d(r.last_login_at)+'</td></tr>'}).join('')+'</table>';
+ document.getElementById('re').onclick=load;document.getElementById('sh').onclick=function(){show=!show;render()};}
+function load(){fetch('/api/admin/stats',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){data=j;render()})
+ .catch(function(){document.title='ページが見つかりません';app.innerHTML='<div class="nf"><h1>ページが見つかりません</h1></div>'})}
+load();
+})();
+</script></body></html>`;
+  write(path.join(OUT, ADMIN_PATH, 'index.html'), html);
 }
 
 // ---------- ログイン（/login/・/login/verify/・/mypage/）。検索には出さない。まだサイトからリンクしない ----------

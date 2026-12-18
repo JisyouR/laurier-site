@@ -56,7 +56,7 @@ async function newSession(db, memberId) {
   await db`UPDATE members SET last_login_at = now() WHERE id = ${memberId}`;
   return withCookies(json({ ok: true }), true, tok);
 }
-async function memberOf(db, req) {
+export async function memberOf(db, req) {
   const tok = cookieOf(req, COOKIE);
   if (!tok) return null;
   const [m] = await db`SELECT m.id, m.email, m.created_at, s.id AS sid FROM sessions s JOIN members m ON m.id = s.member_id
