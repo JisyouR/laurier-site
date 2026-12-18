@@ -1394,7 +1394,15 @@ async function lotteryData() {
       if (rows.length < 1000) return out;
     }
   };
-  return { lotteries: await all(tl), products: await all(tp).catch(() => []), shops: await all(ts).catch(() => []) };
+  // どんな表・列があるかをビルドの記録に出す（列の名前と型だけ。中身やキーは出さない）
+  try {
+    const spec = await fetch(base + '/rest/v1/', { headers: { apikey: key, authorization: 'Bearer ' + key } }).then(r => r.json());
+    for (const [n, def] of Object.entries(spec.definitions || {})) console.log(`  [supabase] ${n}: ` + Object.entries(def.properties || {}).map(([c, p]) => c + ':' + (p.format || p.type)).join(', '));
+    if (!spec.definitions) console.log('  [supabase] 表の一覧を取れません：' + JSON.stringify(spec).slice(0, 200));
+  } catch (e) { console.log('  [supabase] 表の一覧を取れません：' + e.message); }
+  const d = { lotteries: await all(tl), products: await all(tp).catch(e => { console.log('  [supabase] ' + e.message); return []; }), shops: await all(ts).catch(e => { console.log('  [supabase] ' + e.message); return []; }) };
+  console.log(`  [supabase] 件数：${tl} ${d.lotteries.length}／${tp} ${d.products.length}／${ts} ${d.shops.length}`);
+  return d;
 }
 const cardHash = k => { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
 const pick = (o, ...names) => { for (const n of names) if (o && o[n] != null && o[n] !== '') return o[n]; return null; };
