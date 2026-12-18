@@ -1298,39 +1298,42 @@ function buildFavorites(s) {
 .fv-sum .r{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700}
 .fv-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 8px;font-size:13px;color:#5b5675}
 .fv-bar select{height:36px;border:1.5px solid #d6dff0;border-radius:10px;padding:0 8px;font-size:13px;font-family:inherit;background:#fff}
-.fv-list{background:#fff;border-radius:18px;padding:4px 12px;box-shadow:0 2px 10px rgba(31,29,46,.05)}
-.fv-r{display:grid;grid-template-columns:62px 1fr 96px 14px;gap:10px;align-items:center;padding:12px 0;border-top:1px solid #eef2f9}
-.fv-r:first-child{border-top:0}
-.fv-r img{width:62px;height:86px;object-fit:contain;border-radius:4px;background:#f4f6fb}
-.fv-m{min-width:0}.fv-p{font-size:21px;font-weight:900;color:#e03151;line-height:1.2}.fv-p small{font-size:13px;margin-left:2px}
-.fv-p.off{font-size:13px;color:#7a7494}
-.fv-q{display:flex;align-items:center;gap:5px;margin:6px 0 4px;font-size:12.5px;font-weight:800;white-space:nowrap}.fv-q span{flex:none}
-.fv-q button{flex:none;width:28px;padding:0;height:28px;border:1.5px solid #d6dff0;border-radius:8px;background:#fff;font-size:16px;line-height:1;cursor:pointer;font-family:inherit}
-.fv-q input{flex:none;width:44px;padding:0;height:28px;border:1.5px solid #d6dff0;border-radius:8px;text-align:center;font-size:14px;font-weight:800;font-family:inherit}
-.fv-n{font-size:12.5px;color:#3d3a52;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fv-s{text-align:center}.fv-s svg{width:96px;height:40px;display:block}
-.fv-c{font-size:11.5px;font-weight:800;white-space:nowrap}.up{color:#dc2626}.dn{color:#2563eb}.eq{color:#7a7494}
-.fv-go{color:#a3a9b8;font-size:22px;text-decoration:none;font-weight:700}
-.fv-del{border:0;background:none;color:#a3a9b8;font-size:11px;text-decoration:underline;cursor:pointer;padding:0;margin-top:4px;font-family:inherit;white-space:nowrap}
+.fv-list{background:#fff;border-radius:18px;padding:6px 14px;box-shadow:0 2px 10px rgba(31,29,46,.05)}
+.fv-r{display:grid;grid-template-columns:60px minmax(0,1fr) 96px 10px;gap:8px;align-items:center;padding:14px 0}
+.fv-r+.fv-r,.fv-ed+.fv-r{border-top:1px solid #f1f3f8}
+.fv-r img{width:60px;height:84px;object-fit:contain;border-radius:4px;display:block}
+.fv-m{min-width:0}.fv-p{font-size:clamp(15px,4.9vw,22px);font-weight:900;color:#e8415f;line-height:1.2;white-space:nowrap}.fv-p small{font-size:.72em;margin-left:4px;font-weight:800}
+.fv-p.off{font-size:12.5px;color:#7a7494;white-space:normal}
+.fv-qb{display:inline-block;margin:7px 0 5px;padding:0;border:0;background:none;font-size:14px;font-weight:900;color:#1f1d2e;cursor:pointer;font-family:inherit}
+.fv-qb i{font-style:normal;font-size:11px;color:#2f63b8;font-weight:700;margin-left:6px}
+.fv-n{display:block;font-size:12.5px;color:#3d3a52;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.fv-s{text-align:center;min-width:0}.fv-s svg{width:100%;height:42px;display:block}
+.fv-c{font-size:11.5px;font-weight:800;white-space:nowrap;margin-top:4px}.up{color:#2e9e75}.dn{color:#d9534f}.eq{color:#9aa3b8}
+.fv-go{color:#b4b9c6;font-size:24px;text-decoration:none;font-weight:700;text-align:center}
+.fv-ed{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f6f8fc;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px;font-weight:800}
+.fv-ed button{flex:none;width:36px;height:36px;border:1.5px solid #d6dff0;border-radius:10px;background:#fff;font-size:18px;cursor:pointer;font-family:inherit}
+.fv-ed input{flex:none;width:64px;height:36px;border:1.5px solid #d6dff0;border-radius:10px;text-align:center;font-size:16px;font-weight:800;font-family:inherit}
+.fv-ed .fv-del{width:auto;height:auto;border:0;background:none;color:#d9534f;font-size:12.5px;text-decoration:underline;margin-left:auto}
+.fv-ed .fv-ok{width:auto;padding:0 14px;background:#2f63b8;color:#fff;border-color:#2f63b8;font-size:13px}
 .fv-empty{text-align:center;padding:40px 16px;color:#5b5675;font-size:14px;line-height:1.8}
 .fv-btn{display:inline-block;margin-top:12px;background:#2f63b8;color:#fff;padding:12px 22px;border-radius:12px;font-weight:800;text-decoration:none}
 </style>
 <div class="fv"><h1 style="font-size:22px;margin:4px 0 12px">♥ お気に入りのカード</h1><div id="fv"><p class="fv-empty">読み込み中…</p></div></div>`;
   const script = `(function(){
-var box=document.getElementById('fv'),items=[],data={},sort='new',timers={};
+var box=document.getElementById('fv'),items=[],data={},sort='new',timers={},open='';
 function yen(n){return '¥'+Math.round(n).toLocaleString('ja-JP')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function hash(k){var h=5381;for(var i=0;i<k.length;i++)h=((h*33)^k.charCodeAt(i))>>>0;return h%64}
 function login(){box.innerHTML='<div class="fv-list"><div class="fv-empty">お気に入りは、ログインすると使えます。<br><a class="fv-btn" href="/login/?next=%2Ffavorites%2F">ログイン / 新規登録</a></div></div>'}
 if(!/(^|; )ls_in=1/.test(document.cookie)){login();return}
-function spark(sp){if(!sp)return{svg:'',d:null};var v=sp.filter(function(x){return typeof x==='number'});if(v.length<2)return{svg:'',d:null};
- var mn=Math.min.apply(null,v),mx=Math.max.apply(null,v);if(mn===mx){mn-=1;mx+=1}var W=96,H=40,pts=[];
+function spark(sp,now){if(!sp&&typeof now==='number')sp=[now,now];if(!sp)return{svg:'',d:null};var v=sp.filter(function(x){return typeof x==='number'});if(v.length===1&&typeof now==='number')v=[v[0],now];if(v.length<2)return{svg:'',d:null};
+ var mn=Math.min.apply(null,v),mx=Math.max.apply(null,v);if(mn===mx){mn-=1;mx+=1}var W=108,H=42,pts=[];if(sp.filter(function(x){return typeof x==='number'}).length<2)sp=v;
  sp.forEach(function(x,i){if(typeof x==='number')pts.push([(i/(sp.length-1))*(W-4)+2,(1-(x-mn)/(mx-mn))*(H-8)+4])});
- var first=v[0],last=v[v.length-1],d=last-first,col=d>0?'#dc2626':d<0?'#2563eb':'#9aa3b8';
- return{svg:'<svg viewBox="0 0 '+W+' '+H+'"><polyline points="'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+'" fill="none" stroke="'+col+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>',d:d,first:first}}
+ var first=v[0],last=v[v.length-1],d=last-first,col=d>0?'#2e9e75':d<0?'#d9534f':'#b4b9c6';
+ return{svg:'<svg viewBox="0 0 '+W+' '+H+'"><polyline points="'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+'" fill="none" stroke="'+col+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',d:d,first:first}}
 function render(){
  if(!items.length){box.innerHTML='<div class="fv-list"><div class="fv-empty">まだお気に入りのカードがありません。<br>カードのページの「♡ お気に入りに追加」から登録できます。<br><a class="fv-btn" href="/akiba2/ua/">ユニアリ買取表を見る</a></div></div>';return}
- var rows=items.map(function(it){var c=data[it.k]||null,sp=c?spark(c[5]):{svg:'',d:null};return{it:it,c:c,sp:sp}});
+ var rows=items.map(function(it){var c=data[it.k]||null,sp=c?spark(c[5],c[4]):{svg:'',d:null};return{it:it,c:c,sp:sp}});
  var total=0,diff=0,n=0;rows.forEach(function(r){if(r.c&&typeof r.c[4]==='number'){total+=r.c[4]*r.it.q;n+=r.it.q;if(r.sp.d!=null)diff+=r.sp.d*r.it.q}});
  var key={new:function(a,b){return String(b.it.t).localeCompare(String(a.it.t))},high:function(a,b){return((b.c&&b.c[4])||0)-((a.c&&a.c[4])||0)},up:function(a,b){return(b.sp.d||0)-(a.sp.d||0)},down:function(a,b){return(a.sp.d||0)-(b.sp.d||0)}}[sort];
  rows.sort(key);
@@ -1339,16 +1342,20 @@ function render(){
  +'<div class="fv-list">'+rows.map(function(r){var c=r.c,it=r.it,u='/'+it.k+'/';
   if(!c)return'<div class="fv-r"><div></div><div class="fv-m"><p class="fv-p off">このカードは見つかりません</p><div class="fv-q"><button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div></div><div></div><div></div></div>';
   var pr=typeof c[4]==='number'?'<p class="fv-p">'+Math.round(c[4]).toLocaleString('ja-JP')+'<small>円</small></p>':'<p class="fv-p off">現在は買取表に掲載なし</p>';
-  var d=r.sp.d,ch=d==null?'':'<div class="fv-c '+(d>0?'up':d<0?'dn':'eq')+'">'+(d>0?'+ ':d<0?'− ':'± ')+Math.abs(d).toLocaleString('ja-JP')+'円'+(r.sp.first?'('+(d>0?'+':d<0?'−':'')+(Math.abs(d)/r.sp.first*100).toFixed(1)+'%)':'')+'</div>';
-  return'<div class="fv-r"><a href="'+u+'">'+(c[3]?'<img src="'+esc(c[3])+'" alt="" loading="lazy">':'')+'</a><div class="fv-m">'+pr
-  +'<div class="fv-q"><span>所持数</span><button data-m="'+esc(it.k)+'" aria-label="減らす">−</button><input inputmode="numeric" value="'+it.q+'" data-i="'+esc(it.k)+'" aria-label="所持数"><button data-p="'+esc(it.k)+'" aria-label="増やす">＋</button></div>'
-  +'<a class="fv-n" href="'+u+'" style="display:block;text-decoration:none">'+esc(c[0])+(c[1]?' '+esc(c[1]):'')+' ['+esc(c[2])+']</a></div>'
-  +'<div class="fv-s">'+r.sp.svg+ch+'<button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div><a class="fv-go" href="'+u+'" aria-label="カードのページへ">›</a></div>'}).join('')+'</div>';
+  var d=r.sp.d,ch=d==null?'':'<div class="fv-c '+(d>0?'up':d<0?'dn':'eq')+'">'+(d>0?'+ ':d<0?'- ':'± ')+Math.abs(d).toLocaleString('ja-JP')+'円'+(r.sp.first?'('+(d<0?'-':'')+(Math.abs(d)/r.sp.first*100).toFixed(1)+'%)':'')+'</div>';
+  var row='<div class="fv-r"><a href="'+u+'">'+(c[3]?'<img src="'+esc(c[3])+'" alt="" loading="lazy">':'')+'</a><div class="fv-m">'+pr
+  +'<button class="fv-qb" data-e="'+esc(it.k)+'">所持数：'+it.q+'<i>変更</i></button>'
+  +'<a class="fv-n" href="'+u+'">'+esc(c[0])+(c[1]?' '+esc(c[1]):'')+' ['+esc(c[2])+']</a></div>'
+  +'<div class="fv-s">'+r.sp.svg+ch+'</div><a class="fv-go" href="'+u+'" aria-label="カードのページへ">›</a></div>';
+  if(open===it.k)row+='<div class="fv-ed">所持数 <button data-m="'+esc(it.k)+'" aria-label="減らす">−</button><input inputmode="numeric" value="'+it.q+'" data-i="'+esc(it.k)+'" aria-label="所持数"><button data-p="'+esc(it.k)+'" aria-label="増やす">＋</button><button class="fv-ok" data-e="'+esc(it.k)+'">閉じる</button><button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div>';
+  return row;
+}).join('')+'</div>';
  var sel=document.getElementById('fvS');sel.value=sort;sel.onchange=function(){sort=sel.value;render()};
 }
 function find(k){for(var i=0;i<items.length;i++)if(items[i].k===k)return items[i]}
 function saveQty(k,q){clearTimeout(timers[k]);timers[k]=setTimeout(function(){fetch('/api/fav/qty',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,q:q})})},600)}
-box.addEventListener('click',function(e){var t=e.target,k;
+box.addEventListener('click',function(e){var t=e.target.closest('button')||e.target,k;
+ if(k=t.getAttribute('data-e')){open=open===k?'':k;render();return}
  if((k=t.getAttribute('data-p'))||(k=t.getAttribute('data-m'))){var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,it.q+(t.hasAttribute('data-p')?1:-1)));saveQty(k,it.q);render()}
  else if(k=t.getAttribute('data-del')){t.disabled=true;fetch('/api/fav/set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,on:false})}).then(function(){items=items.filter(function(x){return x.k!==k});try{sessionStorage.removeItem('favk')}catch(e){}render()})}});
 box.addEventListener('change',function(e){var k=e.target.getAttribute('data-i');if(!k)return;var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,parseInt(e.target.value.replace(/\\D/g,''),10)||0));saveQty(k,it.q);render()});
