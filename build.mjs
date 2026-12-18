@@ -1438,7 +1438,8 @@ function lotteryRows(d) {
       method: m ? (METHODS[String(m).toLowerCase()] || String(m)) : null,
       area: (a => a ? (AREAS[String(a).toLowerCase()] || String(a)) : null)(pick(l, 'area', 'region', 'area_label')),
       url: pick(l, 'apply_url', 'url', 'source_url', 'link'),
-      hidden: pick(l, 'is_hidden', 'hidden', 'deleted_at') ? true : (l.published === false || l.is_published === false),
+      note: pick(l, 'purchase_note'), cond: pick(l, 'conditions'), cat: pick(p, 'category'), maker: pick(p, 'maker'),
+      hidden: pick(l, 'is_hidden', 'hidden', 'deleted_at') ? true : (l.published === false || l.is_published === false || (l.status != null && l.status !== 'published')),
     };
   }).filter(x => x.id && x.product && !x.hidden && /^https?:\/\//.test(String(x.url || 'https://')));
 }
@@ -1467,6 +1468,7 @@ async function buildLottery(s, sitemap) {
   ${hide === 'p' ? '' : `<a class="lt-hd" href="${pUrl(x)}">${thumb(x, 'lt-th')}<h3>${esc(x.product)}</h3></a>`}
   <p class="lt-shop">${hide === 's' ? '' : `<a href="${sUrl(x)}">${esc(x.shop)}</a>`}${x.label ? ` <span>${esc(x.label)}</span>` : ''}</p>
   <dl><div><dt>受付</dt><dd>${x.start ? fmt(x.start) + ' 〜 ' : ''}<b>${x.end ? fmt(x.end, true) : '終了日未定'}</b></dd></div>${x.result ? `<div><dt>発表</dt><dd>${fmt(x.result)}</dd></div>` : ''}</dl>
+  ${x.cond || x.note ? `<p class="lt-cond">${esc([x.cond, x.note].filter(Boolean).map(v => typeof v === 'string' ? v : JSON.stringify(v)).join('／')).slice(0, 140)}</p>` : ''}
   <div class="lt-foot">${x.method ? `<span>${esc(x.method)}</span>` : ''}${x.area ? `<span>${esc(x.area)}</span>` : ''}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener nofollow">応募ページ ↗</a>` : ''}</div>
 </article>`;
   const grid = (list, hide) => `<div class="lt-grid">${list.map(x => card(x, hide)).join('\n')}</div>`;
@@ -1487,6 +1489,7 @@ async function buildLottery(s, sitemap) {
 .lt-hero{flex:none;width:120px;height:120px;border-radius:12px;background:#f6f3fc;border:1px solid #e7e3f1;overflow:hidden;display:flex;align-items:center;justify-content:center}.lt-hero.ph{font-size:14px}
 @media(min-width:700px){.lt-hero{width:180px;height:180px}}.lt-shop{font-size:13px;font-weight:700;margin:0;min-height:1px}.lt-shop a{color:#3d3a52;text-decoration:underline;text-decoration-color:#d9d4e8}.lt-shop span{font-size:11px;font-weight:700;color:#6b6780;background:#f1eff7;padding:1px 7px;border-radius:6px;margin-left:4px}
 .lt dl{margin:2px 0;font-size:12.5px;color:#3d3a52}.lt dl div{display:flex;gap:8px}.lt dt{color:#9a96ab;flex:none}.lt dd{margin:0}.lt dd b{color:#1e1b2e}
+.lt-cond{font-size:11.5px;line-height:1.6;color:#6b6780;margin:0;background:#f6f3fc;border-radius:8px;padding:6px 8px}
 .lt-foot{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:6px}.lt-foot span{font-size:11px;font-weight:700;color:#6b6780;border:1px solid #e7e3f1;border-radius:6px;padding:2px 7px}
 .lt-foot a{margin-left:auto;font-size:13px;font-weight:900;color:#fff;background:linear-gradient(90deg,#6d4aa6,#2f63b8);padding:8px 14px;border-radius:10px;text-decoration:none}
 .lt-empty{font-size:13px;color:#6b6780;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:18px;text-align:center}.lt-note{font-size:11.5px;line-height:1.8;color:#9a96ab;margin-top:20px}
@@ -1538,7 +1541,7 @@ ${sec('closed', '受付が終わった抽選', closed, '')}`, '0.7');
       `${x.product}の抽選販売・予約情報。${o ? `現在${o}件が受付中${shops.length ? '（' + shops.slice(0, 4).join('・') + 'など）' : ''}。` : '現在受付中の抽選はありません。'}締切・応募方法をまとめています。`,
       TOP.concat([[x.product, pUrl(x)]]),
       `<h1>${esc(x.product)}の抽選・予約情報</h1>${nav('')}
-<div class="lt-pd">${thumb(x, 'lt-hero')}<div class="lt-info">${o ? `<b>${esc(x.product)}</b>の抽選は、現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : `<b>${esc(x.product)}</b>の抽選は、現在受付中のものはありません。`}${u ? `これから始まる抽選が ${u}件 あります。` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${esc(String(x.price))}${/^\d+$/.test(String(x.price)) ? '円' : ''}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div></div>
+<div class="lt-pd">${thumb(x, 'lt-hero')}<div class="lt-info">${o ? `<b>${esc(x.product)}</b>の抽選は、現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : `<b>${esc(x.product)}</b>の抽選は、現在受付中のものはありません。`}${u ? `これから始まる抽選が ${u}件 あります。` : ''}${x.cat || x.maker ? `<br>${[x.cat, x.maker].filter(Boolean).map(esc).join('／')}` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${typeof x.price === 'number' || /^\d+$/.test(String(x.price)) ? Number(x.price).toLocaleString('ja-JP') + '円' : esc(String(x.price))}` : ''}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div></div>
 <h2>抽選・予約の一覧<small>${list.length}件</small></h2>${grid(order(list), 'p')}
 ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-links">${others.map(y => `<a href="${pUrl(y)}">${esc(y.product)}</a>`).join('')}</div>` : ''}`, '0.6');
   }
