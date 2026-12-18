@@ -1254,10 +1254,31 @@ th,td{padding:9px 10px;border-bottom:1px solid #eef2f9;text-align:left;white-spa
 td.e{white-space:normal;word-break:break-all}
 .btn{border:1.5px solid #d6dff0;background:#fff;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
 .nf{text-align:center;padding:80px 16px;color:#5b5675}
+.tw{overflow-x:auto;border-radius:14px}.mut{color:#7a7494;font-size:12px}td a{color:#2f63b8;text-decoration:none}
+tr.mr{cursor:pointer}tr.mr:hover td{background:#f6f8fd}tr.sub2>td{background:#f4f6fb;padding:8px 10px 14px}tr.sub2 table{border-radius:10px;font-size:12.5px}
 </style></head><body><div class="w" id="app"><p class="sub">読み込み中…</p></div>
 <script>
 (function(){
-var app=document.getElementById('app'),show=false,data=null;
+var app=document.getElementById('app'),show=false,data=null,cards={},openM='';
+function hash(k){var h=5381;for(var i=0;i<k.length;i++)h=((h*33)^k.charCodeAt(i))>>>0;return h%64}
+function yen(n){return typeof n==='number'?Math.round(n).toLocaleString('ja-JP')+'円':'—'}
+function cname(k){var c=cards[k];return c?esc(c[0])+(c[1]?' '+esc(c[1]):'')+' <span class="mut">['+esc(c[2])+'] '+esc(c[6]||'')+'</span>':'<span class="mut">'+esc(k)+'</span>'}
+function clink(k){return'<a href="/'+esc(k)+'/" target="_blank" rel="noopener">'+cname(k)+'</a>'}
+function price(k){var c=cards[k];return c&&typeof c[4]==='number'?c[4]:null}
+function favHtml(j){var F=j.favs||[],f=j.fav||{n:0,members:0,qty:0};
+ var byC={},byM={},total=0;F.forEach(function(r){var p=price(r.k);
+  var c=byC[r.k]=byC[r.k]||{k:r.k,n:0,q:0};c.n++;c.q+=r.q;
+  var m=byM[r.email]=byM[r.email]||{email:r.email,n:0,q:0,v:0,t:r.t,rows:[]};m.n++;m.q+=r.q;m.rows.push(r);if(p!=null){m.v+=p*r.q;total+=p*r.q}if(r.t>m.t)m.t=r.t});
+ var top=Object.keys(byC).map(function(k){return byC[k]}).sort(function(a,b){return b.n-a.n||b.q-a.q}).slice(0,30);
+ var ms=Object.keys(byM).map(function(k){return byM[k]}).sort(function(a,b){return String(b.t).localeCompare(String(a.t))});
+ var h='<h2>お気に入り</h2><div class="g">'+card('登録数（合計）',f.n.toLocaleString())+card('使っている会員',f.members)+card('所持数の合計',f.qty.toLocaleString(),'枚')+card('買取額の合計',yen(total),'今の買取表の価格')+'</div>';
+ if(!F.length)return h+'<p class="sub">まだお気に入りの登録はありません。</p>';
+ h+='<h2>人気のカード（登録した会員が多い順・30件）</h2><div class="tw"><table><tr><th>カード</th><th>会員</th><th>所持数</th><th>買取価格</th></tr>'+top.map(function(c){return'<tr><td class="e">'+clink(c.k)+'</td><td>'+c.n+'人</td><td>'+c.q+'枚</td><td>'+yen(price(c.k))+'</td></tr>'}).join('')+'</table></div>';
+ h+='<h2>会員ごとのお気に入り（'+ms.length+'人）</h2><p class="sub">行を押すと、その会員が登録しているカードが開きます。</p><div class="tw"><table><tr><th>メールアドレス</th><th>種類</th><th>所持数</th><th>買取額の合計</th><th>最後に追加</th></tr>'+ms.map(function(m){
+  var r='<tr class="mr" data-m="'+esc(m.email)+'"><td class="e">'+(openM===m.email?'▼ ':'▶ ')+esc(show?m.email:mask(m.email))+'</td><td>'+m.n+'種類</td><td>'+m.q+'枚</td><td>'+yen(m.v)+'</td><td>'+d(m.t)+'</td></tr>';
+  if(openM===m.email)r+='<tr class="sub2"><td colspan="5"><table><tr><th>カード</th><th>所持数</th><th>買取価格</th><th>追加した日</th></tr>'+m.rows.map(function(x){return'<tr><td class="e">'+clink(x.k)+'</td><td>'+x.q+'枚</td><td>'+yen(price(x.k))+'</td><td>'+d(x.t)+'</td></tr>'}).join('')+'</table></td></tr>';
+  return r}).join('')+'</table></div>'+(F.length>=5000?'<p class="sub">※ 新しい順に5,000件までを表示しています。</p>':'');
+ return h}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function d(t){if(!t)return'—';var x=new Date(t);return x.getFullYear()+'/'+(x.getMonth()+1)+'/'+x.getDate()+' '+('0'+x.getHours()).slice(-2)+':'+('0'+x.getMinutes()).slice(-2)}
 function mask(e){var p=String(e).split('@');return p[0].slice(0,2)+'***@'+(p[1]||'')}
@@ -1272,9 +1293,14 @@ function render(){var j=data,m=j.members,a=j.active,l=j.logins;
  +'<div class="g">'+card('今日のログインメール',l.mails_today,'7日間 '+l.mails7+'通')+card('今日のログイン',l.logins_today,'7日間 '+l.logins7+'回')+'</div>'
  +'<h2>新規登録（30日間）</h2><div class="bars">'+days.map(function(r,i){return'<div class="bar" title="'+r[0]+'：'+r[1]+'人" style="height:'+(r[1]/mx*100)+'%">'+(i%5===4?'<span>'+r[0].slice(5).replace('-','/')+'</span>':'')+'</div>'}).join('')+'</div>'
  +'<h2>最近登録した会員（50件）　<button class="btn" id="sh">'+(show?'メールを隠す':'メールを表示')+'</button></h2>'
- +'<table><tr><th>メールアドレス</th><th>登録日</th><th>最終ログイン</th></tr>'+j.recent.map(function(r){return'<tr><td class="e">'+esc(show?r.email:mask(r.email))+'</td><td>'+d(r.created_at)+'</td><td>'+d(r.last_login_at)+'</td></tr>'}).join('')+'</table>';
- document.getElementById('re').onclick=load;document.getElementById('sh').onclick=function(){show=!show;render()};}
-function load(){fetch('api/stats',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){data=j;render()})
+ +'<table><tr><th>メールアドレス</th><th>登録日</th><th>最終ログイン</th></tr>'+j.recent.map(function(r){return'<tr><td class="e">'+esc(show?r.email:mask(r.email))+'</td><td>'+d(r.created_at)+'</td><td>'+d(r.last_login_at)+'</td></tr>'}).join('')+'</table>'
+ +favHtml(j);
+ document.getElementById('re').onclick=load;document.getElementById('sh').onclick=function(){show=!show;render()};
+ Array.prototype.forEach.call(document.querySelectorAll('tr.mr'),function(tr){tr.onclick=function(){var e=tr.getAttribute('data-m');openM=openM===e?'':e;var y=window.scrollY;render();window.scrollTo(0,y)}});}
+// カードの名前と価格は、サイトのお気に入り用データ（/data/fav/）から読む
+function loadCards(j){var need={};(j.favs||[]).forEach(function(r){if(!cards[r.k])need[hash(r.k)]=1});
+ return Promise.all(Object.keys(need).map(function(n){return fetch('/data/fav/'+n+'.json').then(function(r){return r.json()}).then(function(o){for(var k in o.cards)cards[k]=o.cards[k]}).catch(function(){})}))}
+function load(){fetch('api/stats',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){data=j;return loadCards(j)}).then(render)
  .catch(function(st){if(st===401){location.reload();return}app.innerHTML='<div class="nf"><h1>管理者のメールアドレスでログインしてください</h1><p>管理画面の数字は、登録された管理者のメールアドレスでログインしているときだけ表示されます。</p><p><a href="/login/" style="display:inline-block;margin-top:10px;background:#2f63b8;color:#fff;padding:12px 22px;border-radius:10px;font-weight:800;text-decoration:none">ログイン画面へ</a></p></div>'})}
 load();
 })();

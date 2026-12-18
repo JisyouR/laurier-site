@@ -35,7 +35,11 @@ export async function handleAdmin(req, { db, admins }) {
     const daily = await db`SELECT to_char(created_at AT TIME ZONE ${JST}, 'YYYY-MM-DD') AS day, count(*)::int AS n
       FROM members WHERE created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 1`;
     const recent = await db`SELECT email, created_at, last_login_at FROM members ORDER BY created_at DESC LIMIT 50`;
-    return json({ me: m.email, now: new Date().toISOString(), members: c, active: a, logins: l, daily, recent });
+    // お気に入り：誰が何を登録しているか（新しい順。人気のカード・会員ごとの集計は画面側でまとめる）
+    const [fs] = await db`SELECT count(*)::int AS n, count(DISTINCT member_id)::int AS members, coalesce(sum(qty), 0)::int AS qty FROM favorites`;
+    const favs = await db`SELECT m.email, f.card_key AS k, f.qty AS q, f.created_at AS t
+      FROM favorites f JOIN members m ON m.id = f.member_id ORDER BY f.created_at DESC LIMIT 5000`;
+    return json({ me: m.email, now: new Date().toISOString(), members: c, active: a, logins: l, daily, recent, fav: fs, favs });
   }
   return notFound();
 }
