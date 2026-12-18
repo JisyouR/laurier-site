@@ -1379,7 +1379,7 @@ fetch('/api/fav',{credentials:'same-origin'}).then(function(r){if(r.status===401
 // ---------- 抽選・予約情報（/chusen/）。データは Supabase（トレカ抽選ナビと同じDB）から読む ----------
 // Netlify の環境変数 SUPABASE_URL・SUPABASE_KEY があるときだけ作る。LOTTERY_PUBLIC=1 にするまでは検索に出さず、サイトからもリンクしない
 // 表の名前は LOTTERY_TABLES（既定：lotteries,products,shops）で変えられる。列の名前は下の pick() の候補から自動で探す
-const LOTTERY_PUBLIC = process.env.LOTTERY_PUBLIC === '1';
+const LOTTERY_PUBLIC = process.env.LOTTERY_PUBLIC !== '0';   // 公開中（止めるときは Netlify の環境変数 LOTTERY_PUBLIC=0）
 async function lotteryData() {
   if (FIXTURE_DIR) { const f = path.join(FIXTURE_DIR, 'lottery.json'); return fs.existsSync(f) ? JSON.parse(read(f)) : null; }
   const base = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), key = process.env.SUPABASE_KEY || '';
@@ -1571,6 +1571,15 @@ ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-
     'ポケモンカード・ワンピースカードなどの抽選販売の締切日と受付開始日を、日付ごとにまとめたカレンダーです。', TOP.concat([['締切カレンダー', '/chusen/calendar/']]),
     `<h1>トレカ抽選の締切カレンダー</h1><p class="lt-lead">今日から45日ぶんの、抽選の締切と受付開始を日付ごとにまとめています（${mdj(TODAY)}更新）。</p>${nav('cal')}
 ${dayHtml || '<p class="lt-empty">この期間に締切・受付開始の抽選はありません。</p>'}`, '0.6');
+  // トップページに入口のバナーを足す（「買取の流れ」のバナーの下）
+  if (LOTTERY_PUBLIC) {
+    const f = path.join(OUT, 'index.html');
+    let h = read(f);
+    const soon = open.find(x => x.end);
+    const bn = `<a class="hs-kt" href="/chusen/" style="margin-top:10px;background:linear-gradient(135deg,#2f63b8,#4a82d0)"><span><small>抽選・予約情報</small><b>トレカの抽選・予約情報まとめ</b><em>${open.length ? `受付中 ${open.length}件${soon ? `・いちばん早い締切は ${fmt(soon.end)}` : ''}` : 'ポケカ・ワンピースなどの抽選を締切順に'}${upcoming.length ? `・まもなく開始 ${upcoming.length}件` : ''}</em></span><i aria-hidden="true">›</i></a>`;
+    if (!h.includes('href="/chusen/"') && /<a class="hs-kt" href="\/kaitori\/">[\s\S]*?<\/a>/.test(h)) { h = h.replace(/(<a class="hs-kt" href="\/kaitori\/">[\s\S]*?<\/a>)/, '$1' + bn); fs.writeFileSync(f, h); }
+    else console.warn('  抽選情報：トップページにバナーを入れられませんでした');
+  }
   console.log(`  抽選情報：受付中 ${open.length}／開始前 ${upcoming.length}／商品 ${P.size}／店舗 ${S.size}／全 ${pages}ページ（${LOTTERY_PUBLIC ? '公開' : '非公開・noindex'}）`);
 }
 
