@@ -1210,7 +1210,7 @@ ${row('X', `<a href="https://x.com/${t.x}" target="_blank" rel="noopener">@${t.x
 // 全ページのヘッダーに「ログイン・会員登録」（ログイン中は「マイページ」）、フッターに文字のリンクを足す
 // ログイン中かどうかは、ログインしたときに付く目印の Cookie（ls_in=1）で見分ける（サーバーには問い合わせない）
 const ME_ICON = '<a class="g-me" href="/login/" style="flex:none;display:flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;background:linear-gradient(90deg,#2f63b8,#4a82d0);color:#fff;font-size:13px;font-weight:800;text-decoration:none;white-space:nowrap">ログイン / 新規登録</a>' +
-  '<script>try{if(/(^|; )ls_in=1/.test(document.cookie))document.querySelectorAll(".g-me").forEach(function(m){m.href="/mypage/";m.textContent="マイページ"})}catch(e){}</script>';
+  '<script>try{if(/(^|; )ls_in=1/.test(document.cookie)){document.querySelectorAll(".g-me").forEach(function(m){m.href="/mypage/";m.className="g-me g-ham";m.setAttribute("aria-label","メニューを開く");m.setAttribute("role","button");m.style.cssText="flex:none;display:flex;flex-direction:column;justify-content:center;gap:5px;width:44px;height:44px;padding:0 10px;box-sizing:border-box;border-radius:12px;background:#f1eff7;text-decoration:none";m.innerHTML="<i></i><i></i><i></i>";[].forEach.call(m.children,function(i){i.style.cssText="display:block;height:2.5px;border-radius:2px;background:#5b3db3"})});if(!window.__lsM){window.__lsM=1;var s=document.createElement("script");s.src="/menu.js";s.async=true;document.head.appendChild(s)}}}catch(e){}</script>';
 function addAccountLinks() {
   let n = 0;
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {

@@ -106,6 +106,7 @@ box.addEventListener('click',function(e){var t=e.target.closest('button')||e.tar
  if(k=t.getAttribute('data-e')){open=open===k?'':k;render();return}
  if((k=t.getAttribute('data-p'))||(k=t.getAttribute('data-m'))){var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,it.q+(t.hasAttribute('data-p')?1:-1)));saveQty(k,it.q);render()}
  else if(k=t.getAttribute('data-del')){t.disabled=true;fetch('/api/fav/set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,on:false})}).then(function(){items=items.filter(function(x){return x.k!==k});try{sessionStorage.removeItem('favk')}catch(e){}render()})}});
+window.addEventListener('hashchange',function(){var t=location.hash==='#chart'?'chart':'list';if(t!==tab){tab=t;if(items.length)render()}});
 box.addEventListener('change',function(e){var k=e.target.getAttribute('data-i');if(!k)return;var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,parseInt(e.target.value.replace(/\D/g,''),10)||0));saveQty(k,it.q);render()});
 fetch('/api/fav',{credentials:'same-origin'}).then(function(r){if(r.status===401){login();throw 0}return r.json()}).then(function(j){items=j.items||[];
  var need={};items.forEach(function(it){need[hash(it.k)]=1});
