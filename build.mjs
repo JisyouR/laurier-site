@@ -1340,6 +1340,9 @@ function buildFavorites(s) {
 .fc-w{touch-action:pan-y;cursor:crosshair}.fc-w svg{display:block;width:100%;height:auto}
 .fc-p{display:flex;gap:6px;margin-top:10px}.fc-p button{flex:1;height:34px;border:0;border-radius:8px;background:none;font-family:inherit;font-size:12.5px;font-weight:800;color:#6d4aa6;cursor:pointer}
 .fc-p button.on{background:#6d4aa6;color:#fff}
+.fc-b{display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid #f1eff7;font-size:11.5px;font-weight:800;color:#7a7494}
+.fc-b{flex-wrap:wrap}.fc-b span{flex:0 0 100%;margin-bottom:2px}.fc-b button{flex:1;white-space:nowrap;height:32px;padding:0 8px;border:1.5px solid #d9d4e8;border-radius:999px;background:#fff;font-family:inherit;font-size:11.5px;font-weight:800;color:#6b6780;cursor:pointer}
+.fc-b button.on{border-color:#6d4aa6;background:#ede9fe;color:#6d4aa6}
 .fc-note{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:#7a7494}
 .fc-g{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 2px;font-size:13.5px;font-weight:700;color:#1e1b2e}.fc-g+.fc-g{border-top:1px solid #f1eff7}
 .fc-g small{margin-left:8px;font-size:11.5px;color:#7a7494;font-weight:700}.fc-g b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}

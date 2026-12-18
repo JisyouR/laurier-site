@@ -1,6 +1,6 @@
 // お気に入りページ（/favorites/）の動き。build.mjs がページに埋め込む
 (function(){
-var box=document.getElementById('fv'),items=[],data={},sort='new',timers={},open='',tab=location.hash==='#chart'?'chart':'list',period=30,meta={today:0,start:0},cur=null;
+var box=document.getElementById('fv'),items=[],data={},sort='new',timers={},open='',tab=location.hash==='#chart'?'chart':'list',period=30,meta={today:0,start:0},cur=null,basis='add';
 function yen(n){return '¥'+Math.round(n).toLocaleString('ja-JP')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function hash(k){var h=5381;for(var i=0;i<k.length;i++)h=((h*33)^k.charCodeAt(i))>>>0;return h%64}
@@ -19,11 +19,17 @@ function sign(d){return d>0?'+ ':d<0?'- ':'± '}
 function cls(d){return d>0?'up':d<0?'dn':'eq'}
 function isUa(k){return k.indexOf('/ua/')>=0}
 // その日ごとの合計額（今の所持数で計算。記録より前の日は、最初に記録された価格を使う）
+// basis='add'：お気に入りに追加した日から数える（追加前は0円）／'all'：今の所持数をずっと持っていたものとして数える
+function addDay(it){if(basis!=='add')return 0;var t=Date.parse(it.t);return isNaN(t)?0:Math.min(meta.today,Math.floor((t+9*36e5)/864e5))}
+function priceOn(c,d){if(d>=meta.today)return c[4];var h=c[8]||[],p=h.length?h[0][1]:c[4];for(var x=0;x<h.length&&h[x][0]<=d;x++)p=h[x][1];return p}
 function series(from,to,pred){var out=[],i;for(i=from;i<=to;i++)out.push(0);
  items.forEach(function(it){var c=data[it.k];if(!c||typeof c[4]!=='number'||!it.q)return;if(pred&&!pred(it.k))return;
-  var h=c[8]||[],x=0,p=h.length?h[0][1]:c[4];
-  for(var d=from;d<=to;d++){while(x<h.length&&h[x][0]<=d){p=h[x][1];x++}out[d-from]+=(d>=meta.today?c[4]:p)*it.q}});
+  var h=c[8]||[],x=0,p=h.length?h[0][1]:c[4],a=addDay(it);
+  for(var d=from;d<=to;d++){while(x<h.length&&h[x][0]<=d){p=h[x][1];x++}if(d>=a)out[d-from]+=(d>=meta.today?c[4]:p)*it.q}});
  return out}
+// 期間の損益：カードごとに「期間の始め（それより後に追加したカードは追加した日）の価格」と今の価格を比べる。追加しただけでは増えない
+function pnl(from,to,pred){var d=0,b=0;items.forEach(function(it){var c=data[it.k];if(!c||typeof c[4]!=='number'||!it.q)return;if(pred&&!pred(it.k))return;
+ var p0=priceOn(c,Math.max(from,addDay(it)));b+=p0*it.q;d+=(priceOn(c,to)-p0)*it.q});return{d:d,b:b}}
 function nice(x){if(!(x>0))return 1;var p=Math.pow(10,Math.floor(Math.log(x)/Math.LN10)),f=x/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
 var CW=360,CH=210,CL=62,CR=10,CT=12,CB=24;
 function chartSvg(s,from,col){var n=s.length,mn=Math.min.apply(null,s),mx=Math.max.apply(null,s);if(mn===mx){mn=mn*0.95;mx=mx*1.05||1}
@@ -43,18 +49,19 @@ function chartView(){
  var held=items.filter(function(it){var c=data[it.k];return c&&typeof c[4]==='number'&&it.q>0});
  if(!held.length){box.innerHTML=tabsHtml()+'<div class="fv-list"><div class="fv-empty">買取表に載っているカードをお気に入りにして所持数を入れると、資産の推移が見られます。</div></div>';return}
  var to=meta.today,st=Math.min(meta.start||to,to-1),from=period?Math.max(st,to-period):st,short=period&&to-period<st;
- var s=series(from,to),first=s[0],last=s[s.length-1],diff=last-first,pct=first>0?(Math.abs(diff)/first*100).toFixed(1):null;
+ var s=series(from,to),last=s[s.length-1],pl=pnl(from,to),diff=pl.d,pct=pl.b>0?(Math.abs(diff)/pl.b*100).toFixed(1):null;
  var col=diff>0?'#2e9e75':diff<0?'#d9534f':'#6d4aa6',lab=PERIODS.filter(function(p){return p[0]===period})[0][1];
  var range=dstr(from,true)+' 〜 '+dstr(to,true);
- var groups=[['ユニオンアリーナ',isUa],['ポケモンカード',function(k){return!isUa(k)}]].map(function(g){var n=0;held.forEach(function(it){if(g[1](it.k))n+=it.q});if(!n)return'';var gs=series(from,to,g[1]),d=gs[gs.length-1]-gs[0];
+ var groups=[['ユニオンアリーナ',isUa],['ポケモンカード',function(k){return!isUa(k)}]].map(function(g){var n=0;held.forEach(function(it){if(g[1](it.k))n+=it.q});if(!n)return'';var gs=series(from,to,g[1]),d=pnl(from,to,g[1]).d;
   return'<div class="fc-g"><span>'+g[0]+'<small>'+n+'枚</small></span><span><b>'+num(gs[gs.length-1])+'円</b><i class="'+cls(d)+'">'+sign(d)+num(Math.abs(d))+'円</i></span></div>'}).join('');
  box.innerHTML=tabsHtml()+'<div class="fc"><div class="fc-h"><small>'+(period?lab+'間':lab)+'の損益</small><b class="'+cls(diff)+'">'+sign(diff)+num(Math.abs(diff))+'<span>円</span>'+(pct!=null?'<i>'+(diff<0?'-':diff>0?'+':'')+pct+'%</i>':'')+'</b>'
  +'<p id="fcT" data-r="'+esc(range)+'">'+range+'</p></div>'
  +'<div class="fc-w" id="fcW">'+chartSvg(s,from,col)+'</div>'
  +'<div class="fc-p">'+PERIODS.map(function(p){return'<button data-per="'+p[0]+'" class="'+(p[0]===period?'on':'')+'">'+p[1]+'</button>'}).join('')+'</div>'
+ +'<div class="fc-b"><span>計算のしかた</span><button data-basis="add" class="'+(basis==='add'?'on':'')+'">追加した日から</button><button data-basis="all" class="'+(basis==='all'?'on':'')+'">ずっと持っていた場合</button></div>'
  +(short||!period?'<p class="fc-note">価格の記録は '+dstr(st,true)+' からです。記録がたまると、より長い期間で見られます。</p>':'')+'</div>'
  +'<div class="fc"><div class="fc-g fc-t"><span>総資産</span><span><b>'+num(last)+'円</b></span></div>'+groups+'</div>'
- +'<p class="fc-note" style="margin:10px 4px">※ 今の所持数で、買取表の価格をもとに計算しています（状態により減額あり）。記録がない日は、最初に記録された価格で計算しています。</p>';
+ +'<p class="fc-note" style="margin:10px 4px">※ '+(basis==='add'?'お気に入りに追加した日から、今の所持数で計算しています。追加しただけでは損益は増えず、追加したあとの値動きだけを数えます。':'今の所持数を過去もずっと持っていたものとして計算しています。')+'買取表の価格がもとです（状態により減額あり）。</p>';
  var w=document.getElementById('fcW'),sv=document.getElementById('fcS'),ln=document.getElementById('fcX'),dt=document.getElementById('fcD'),tp=document.getElementById('fcT');
  function move(e){var r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*CW,i=Math.round((x-CL)/(CW-CL-CR)*(cur.n-1));i=Math.max(0,Math.min(cur.n-1,i));
   var px=cur.X(i).toFixed(1);ln.setAttribute('x1',px);ln.setAttribute('x2',px);dt.setAttribute('cx',px);dt.setAttribute('cy',cur.Y(cur.s[i]).toFixed(1));ln.style.display=dt.style.display='';
@@ -89,6 +96,7 @@ function find(k){for(var i=0;i<items.length;i++)if(items[i].k===k)return items[i
 function saveQty(k,q){clearTimeout(timers[k]);timers[k]=setTimeout(function(){fetch('/api/fav/qty',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,q:q})})},600)}
 box.addEventListener('click',function(e){var t=e.target.closest('button')||e.target,k;
  if(k=t.getAttribute('data-tab')){tab=k;try{history.replaceState(null,'',tab==='chart'?'#chart':location.pathname)}catch(x){}render();window.scrollTo(0,0);return}
+ if(k=t.getAttribute('data-basis')){basis=k;render();return}
  if(t.hasAttribute('data-per')){period=+t.getAttribute('data-per');render();return}
  if(k=t.getAttribute('data-e')){open=open===k?'':k;render();return}
  if((k=t.getAttribute('data-p'))||(k=t.getAttribute('data-m'))){var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,it.q+(t.hasAttribute('data-p')?1:-1)));saveQty(k,it.q);render()}
