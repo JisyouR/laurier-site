@@ -1528,7 +1528,8 @@ var f=document.getElementById('ltF');if(f)f.addEventListener('click',function(ev
   const TOP = [['TOP', '/'], ['抽選・予約情報', '/chusen/']];
 
   // 一覧
-  const genres = [...new Set(rows.filter(x => phase(x) !== 'closed').map(x => x.genre))];
+  // 絞り込みボタン：ページに出ている抽選のジャンルをすべて出す（受付中・開始前があるジャンルを先に、受付終了だけのジャンルはそのあと）
+  const genres = [...new Set(open.concat(upcoming, closed).map(x => x.genre).filter(Boolean))];
   out('/chusen/', `トレカの抽選・予約情報まとめ【${mdj(TODAY)}更新】｜ポケカ・ワンピース・ユニアリ｜ローリエ本舗`,
     'ポケモンカード・ワンピースカード・ユニオンアリーナなどの抽選販売・予約情報を、締切が近い順にまとめています。', TOP,
     `<h1>トレカの抽選・予約情報まとめ</h1>
