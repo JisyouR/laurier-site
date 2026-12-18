@@ -1293,23 +1293,25 @@ function buildFavorites(s) {
   const css = writeSharedCss(s);
   const body = `<style>
 .fv{max-width:640px;margin:0 auto}
-.fv-sum{background:#6fb7a8;color:#fff;border-radius:18px;padding:20px 22px;margin-bottom:12px}
-.fv-sum small{display:block;font-size:14px;font-weight:700;opacity:.95}.fv-sum b{display:block;font-size:28px;font-weight:900;margin:4px 0 14px;letter-spacing:.01em}
-.fv-sum b:last-child{margin-bottom:0}.fv-sum b span{font-size:.7em;margin-left:4px}
-.fv-sum .cnt{float:right;font-size:12px;font-weight:700;opacity:.9}
-.fv-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 8px;font-size:13px;color:#5b5675}
+.fv-sum{background:#6fb7a8;color:#fff;border-radius:18px;padding:18px 20px;margin-bottom:12px}
+.fv-sum small{display:block;font-size:12.5px;font-weight:700;opacity:.92;letter-spacing:.02em}
+.fv-sum b{display:block;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
+.fv-sum b.t{font-size:clamp(28px,8.5vw,34px);margin:2px 0 14px}.fv-sum b.d{font-size:clamp(19px,5.6vw,22px);margin-top:2px}
+.fv-sum b span{font-size:.6em;margin-left:3px;font-weight:800}.fv-sum b i{font-style:normal;font-size:.62em;font-weight:800;margin-left:8px;background:rgba(255,255,255,.22);padding:2px 8px;border-radius:999px;vertical-align:middle}
+.fv-sum .cnt{float:right;font-size:11.5px;font-weight:700;opacity:.9}
+.fv-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 8px;font-size:11.5px;line-height:1.5;color:#7a7494}
 .fv-bar select{height:36px;border:1.5px solid #d6dff0;border-radius:10px;padding:0 8px;font-size:13px;font-family:inherit;background:#fff}
 .fv-list{background:#fff;border-radius:18px;padding:6px 14px;box-shadow:0 2px 10px rgba(31,29,46,.05)}
 .fv-r{display:grid;grid-template-columns:60px minmax(0,1fr) 96px 10px;gap:8px;align-items:center;padding:14px 0}
 .fv-r+.fv-r,.fv-ed+.fv-r{border-top:1px solid #f1f3f8}
 .fv-r img{width:60px;height:84px;object-fit:contain;border-radius:4px;display:block}
-.fv-m{min-width:0}.fv-p{font-size:clamp(15px,4.9vw,22px);font-weight:900;color:#e8415f;line-height:1.2;white-space:nowrap}.fv-p small{font-size:.72em;margin-left:4px;font-weight:800}
+.fv-m{min-width:0}.fv-p{font-size:clamp(17px,5.2vw,22px);font-weight:900;color:#e8415f;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.fv-p small{font-size:.6em;margin-left:3px;font-weight:800}
 .fv-p.off{font-size:12.5px;color:#7a7494;white-space:normal}
-.fv-qb{display:inline-block;margin:7px 0 5px;padding:0;border:0;background:none;font-size:14px;font-weight:900;color:#1f1d2e;cursor:pointer;font-family:inherit}
+.fv-qb{display:inline-block;margin:6px 0 4px;padding:0;border:0;background:none;font-size:13px;font-weight:800;color:#1f1d2e;cursor:pointer;font-family:inherit}
 .fv-qb i{font-style:normal;font-size:11px;color:#2f63b8;font-weight:700;margin-left:6px}
-.fv-n{display:block;font-size:12.5px;color:#3d3a52;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.fv-n{display:block;font-size:12px;color:#6b6781;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
 .fv-s{text-align:center;min-width:0}.fv-s svg{width:100%;height:42px;display:block}
-.fv-c{font-size:11.5px;font-weight:800;white-space:nowrap;margin-top:4px}.up{color:#2e9e75}.dn{color:#d9534f}.eq{color:#9aa3b8}
+.fv-c{font-size:11px;font-weight:800;white-space:nowrap;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.up{color:#2e9e75}.dn{color:#d9534f}.eq{color:#9aa3b8}
 .fv-go{color:#b4b9c6;font-size:24px;text-decoration:none;font-weight:700;text-align:center}
 .fv-ed{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f6f8fc;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px;font-weight:800}
 .fv-ed button{flex:none;width:36px;height:36px;border:1.5px solid #d6dff0;border-radius:10px;background:#fff;font-size:18px;cursor:pointer;font-family:inherit}
@@ -1319,7 +1321,7 @@ function buildFavorites(s) {
 .fv-empty{text-align:center;padding:40px 16px;color:#5b5675;font-size:14px;line-height:1.8}
 .fv-btn{display:inline-block;margin-top:12px;background:#2f63b8;color:#fff;padding:12px 22px;border-radius:12px;font-weight:800;text-decoration:none}
 </style>
-<div class="fv"><h1 style="font-size:22px;margin:4px 0 12px">♥ お気に入りのカード</h1><div id="fv"><p class="fv-empty">読み込み中…</p></div></div>`;
+<div class="fv"><h1 style="font-size:19px;margin:4px 0 12px">♥ お気に入りのカード</h1><div id="fv"><p class="fv-empty">読み込み中…</p></div></div>`;
   const script = `(function(){
 var box=document.getElementById('fv'),items=[],data={},sort='new',timers={},open='';
 function yen(n){return '¥'+Math.round(n).toLocaleString('ja-JP')}
@@ -1338,8 +1340,8 @@ function render(){
  var total=0,diff=0,n=0;rows.forEach(function(r){if(r.c&&typeof r.c[4]==='number'){total+=r.c[4]*r.it.q;n+=r.it.q;if(r.sp.d!=null)diff+=r.sp.d*r.it.q}});
  var key={new:function(a,b){return String(b.it.t).localeCompare(String(a.it.t))},high:function(a,b){return((b.c&&b.c[4])||0)-((a.c&&a.c[4])||0)},up:function(a,b){return(b.sp.d||0)-(a.sp.d||0)},down:function(a,b){return(a.sp.d||0)-(b.sp.d||0)}}[sort];
  rows.sort(key);
- var day=0;rows.forEach(function(r){var sp=r.c&&r.c[5];if(sp&&typeof sp[6]==='number'&&typeof sp[7]==='number')day+=(sp[7]-sp[6])*r.it.q});
- box.innerHTML='<div class="fv-sum"><span class="cnt">'+items.length+'種類・'+n+'枚</span><small>総資産</small><b>'+Math.round(total).toLocaleString('ja-JP')+'<span>円</span></b><small>日次損益（前日比）</small><b>'+(day>0?'+ ':day<0?'- ':'± ')+Math.abs(Math.round(day)).toLocaleString('ja-JP')+'<span>円</span></b></div>'
+ var base=total-diff,pct=base>0?(Math.abs(diff)/base*100).toFixed(1):null;
+ box.innerHTML='<div class="fv-sum"><span class="cnt">'+items.length+'種類・'+n+'枚</span><small>総資産</small><b class="t">'+Math.round(total).toLocaleString('ja-JP')+'<span>円</span></b><small>7日間の損益</small><b class="d">'+(diff>0?'+ ':diff<0?'- ':'± ')+Math.abs(Math.round(diff)).toLocaleString('ja-JP')+'<span>円</span>'+(pct!=null?'<i>'+(diff<0?'-':diff>0?'+':'')+pct+'%</i>':'')+'</b></div>'
  +'<div class="fv-bar"><span>※ 価格は買取表の価格です（状態により減額あり）</span><select id="fvS"><option value="new">登録が新しい順</option><option value="high">買取価格が高い順</option><option value="up">値上がり順</option><option value="down">値下がり順</option></select></div>'
  +'<div class="fv-list">'+rows.map(function(r){var c=r.c,it=r.it,u='/'+it.k+'/';
   if(!c)return'<div class="fv-r"><div></div><div class="fv-m"><p class="fv-p off">このカードは見つかりません</p><div class="fv-q"><button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div></div><div></div><div></div></div>';
