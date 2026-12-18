@@ -1293,9 +1293,10 @@ function buildFavorites(s) {
   const css = writeSharedCss(s);
   const body = `<style>
 .fv{max-width:640px;margin:0 auto}
-.fv-sum{background:linear-gradient(135deg,#2f63b8,#4a82d0);color:#fff;border-radius:18px;padding:18px;margin-bottom:12px}
-.fv-sum small{display:block;font-size:12px;font-weight:700;opacity:.9}.fv-sum b{display:block;font-size:30px;font-weight:900;margin:2px 0 6px}
-.fv-sum .r{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700}
+.fv-sum{background:#6fb7a8;color:#fff;border-radius:18px;padding:20px 22px;margin-bottom:12px}
+.fv-sum small{display:block;font-size:14px;font-weight:700;opacity:.95}.fv-sum b{display:block;font-size:28px;font-weight:900;margin:4px 0 14px;letter-spacing:.01em}
+.fv-sum b:last-child{margin-bottom:0}.fv-sum b span{font-size:.7em;margin-left:4px}
+.fv-sum .cnt{float:right;font-size:12px;font-weight:700;opacity:.9}
 .fv-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 8px;font-size:13px;color:#5b5675}
 .fv-bar select{height:36px;border:1.5px solid #d6dff0;border-radius:10px;padding:0 8px;font-size:13px;font-family:inherit;background:#fff}
 .fv-list{background:#fff;border-radius:18px;padding:6px 14px;box-shadow:0 2px 10px rgba(31,29,46,.05)}
@@ -1337,7 +1338,8 @@ function render(){
  var total=0,diff=0,n=0;rows.forEach(function(r){if(r.c&&typeof r.c[4]==='number'){total+=r.c[4]*r.it.q;n+=r.it.q;if(r.sp.d!=null)diff+=r.sp.d*r.it.q}});
  var key={new:function(a,b){return String(b.it.t).localeCompare(String(a.it.t))},high:function(a,b){return((b.c&&b.c[4])||0)-((a.c&&a.c[4])||0)},up:function(a,b){return(b.sp.d||0)-(a.sp.d||0)},down:function(a,b){return(a.sp.d||0)-(b.sp.d||0)}}[sort];
  rows.sort(key);
- box.innerHTML='<div class="fv-sum"><small>所持しているカードの合計買取額（所持数 × 買取価格）</small><b>'+yen(total)+'</b><div class="r"><span>7日前と比べて <span style="background:rgba(255,255,255,.2);padding:1px 8px;border-radius:999px">'+(diff>0?'+':diff<0?'−':'±')+yen(Math.abs(diff)).replace('¥','')+'円</span></span><span>'+items.length+'種類・'+n+'枚</span></div></div>'
+ var day=0;rows.forEach(function(r){var sp=r.c&&r.c[5];if(sp&&typeof sp[6]==='number'&&typeof sp[7]==='number')day+=(sp[7]-sp[6])*r.it.q});
+ box.innerHTML='<div class="fv-sum"><span class="cnt">'+items.length+'種類・'+n+'枚</span><small>総資産</small><b>'+Math.round(total).toLocaleString('ja-JP')+'<span>円</span></b><small>日次損益（前日比）</small><b>'+(day>0?'+ ':day<0?'- ':'± ')+Math.abs(Math.round(day)).toLocaleString('ja-JP')+'<span>円</span></b></div>'
  +'<div class="fv-bar"><span>※ 価格は買取表の価格です（状態により減額あり）</span><select id="fvS"><option value="new">登録が新しい順</option><option value="high">買取価格が高い順</option><option value="up">値上がり順</option><option value="down">値下がり順</option></select></div>'
  +'<div class="fv-list">'+rows.map(function(r){var c=r.c,it=r.it,u='/'+it.k+'/';
   if(!c)return'<div class="fv-r"><div></div><div class="fv-m"><p class="fv-p off">このカードは見つかりません</p><div class="fv-q"><button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div></div><div></div><div></div></div>';
