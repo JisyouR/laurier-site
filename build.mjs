@@ -1404,6 +1404,7 @@ async function lotteryData() {
   for (const [n, rows] of Object.entries(d)) if (rows[0]) console.log(`  [supabase] ${n} の列：` + Object.keys(rows[0]).map(k => k + (rows.some(r => r[k] != null && r[k] !== '') ? '' : '(空)')).join(', '));
   for (const k of ['area', 'region', 'method', 'apply_method', 'label', 'kind', 'status']) { const v = [...new Set(d.lotteries.map(r => r[k]).filter(x => x != null))]; if (v.length) console.log(`  [supabase] lotteries.${k} の値：` + v.slice(0, 20).join(' / ')); }
   for (const k of ['genre', 'category']) { const v = [...new Set(d.products.map(r => r[k]).filter(x => x != null))]; if (v.length) console.log(`  [supabase] products.${k} の値：` + v.join(' / ')); }
+  console.log('  [supabase] products.image_url の例：' + (d.products.map(r => r.image_url).filter(Boolean).slice(0, 3).join(' | ') || 'なし') + `（${d.products.filter(r => r.image_url).length}/${d.products.length}件）`);
   console.log(`  [supabase] 件数：${tl} ${d.lotteries.length}／${tp} ${d.products.length}／${ts} ${d.shops.length}`);
   return d;
 }
@@ -1428,7 +1429,7 @@ function lotteryRows(d) {
       shopUrl: pick(sh, 'url', 'site_url', 'homepage'),
       desc: pick(p, 'description', 'summary'), release: pick(p, 'release_date', 'released_at', 'release_at'), price: pick(p, 'price', 'list_price'),
       product: String(pick(p, 'name', 'title') || pick(l, 'product_name', 'title', 'name') || ''),
-      image: pick(p, 'image_url', 'image', 'thumbnail_url'),
+      image: (u => !u ? null : /^https:\/\//.test(u) ? u : /^\/\//.test(u) ? 'https:' + u : u.charAt(0) === '/' ? (process.env.LOTTERY_IMAGE_BASE || 'https://tcg-lottery.netlify.app') + u : u)(String(pick(p, 'image_url', 'image', 'thumbnail_url') || '')),
       shop: String(pick(sh, 'name', 'title') || pick(l, 'shop_name') || ''),
       genre: g, genreName: GENRES[g] || g,
       label: pick(l, 'label', 'kind', 'type_label', 'note_short'),
