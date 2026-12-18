@@ -220,6 +220,13 @@
 
   /* カード画像をタップで拡大 */
   .cd .img { cursor: zoom-in; }
+  .cd { position: relative; }
+  .cd .img { position: relative; }
+  .cd-fav { position: absolute; right: 6px; bottom: 6px; z-index: 1; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: #9a96ab; font-size: 18px; line-height: 34px; text-align: center; font-family: inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(30,27,46,.28); -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+  .cd-fav:active { transform: scale(.88); }
+  .cd-fav.on { color: #d6336c; background: #fff; }
+  @media (min-width: 700px) { .cd-fav { width: 40px; height: 40px; line-height: 40px; font-size: 21px; right: 8px; bottom: 8px; } }
+
   .lb { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, .97); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 16px 20px; color: #fff; touch-action: pan-y; }
   .lb-fig { position: relative; width: min(100%, 420px); max-height: calc(100vh - 210px); max-height: calc(100dvh - 210px); aspect-ratio: 5 / 7; }
   .lb-fig img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 10px; }
@@ -1203,7 +1210,7 @@
              ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="this.classList.add('ok')">`
       : '';
     return `<div class="cd">
-         <div class="img" data-i="${idx}" role="button" tabindex="0" aria-label="${esc(c.name)}を拡大">${img}</div>
+         <div class="img" data-i="${idx}" role="button" tabindex="0" aria-label="${esc(c.name)}を拡大">${img}<button type="button" class="cd-fav" data-k="${esc(cardUrl(c).replace(/^\/|\/$/g, ''))}" aria-label="お気に入り" aria-pressed="false">♡</button></div>
          <div class="info">
            ${showCategory ? `<div class="cat">${esc(c.cat)}</div>` : ''}
            <div class="model">${esc(c.model)}</div>
@@ -1628,37 +1635,16 @@
   route();
   loadData(false);
 </script>
+<script src="/fav.js"></script>
 <script>
-/* お気に入り（拡大表示の「♡ お気に入り」ボタン）。ログイン中はサーバーに保存、未ログインならログイン画面へ */
+/* 拡大表示の「♡ お気に入り」ボタン（中身は /fav.js） */
 (function () {
-  var b = document.getElementById('lbFav'); if (!b) return;
-  var inn = /(^|; )ls_in=1/.test(document.cookie), keys = null, cur = '';
-  function show() { var on = !!(keys && keys.indexOf(cur) >= 0); b.classList.toggle('on', on); b.textContent = on ? '♥ 登録済み' : '♡ お気に入り'; }
-  function load() {
-    if (keys || !inn) return;
-    try { var c = JSON.parse(sessionStorage.getItem('favk') || 'null'); if (c && Date.now() - c.t < 300000) { keys = c.k; show(); return; } } catch (e) {}
-    keys = [];
-    fetch('/api/fav', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j) return; keys = j.items.map(function (x) { return x.k; });
-      try { sessionStorage.setItem('favk', JSON.stringify({ t: Date.now(), k: keys })); } catch (e) {}
-      show();
-    }).catch(function () {});
-  }
-  window.__lbFav = function (url) { cur = String(url || '').replace(/^https?:\/\/[^\/]+/, '').replace(/^\/|\/$/g, ''); load(); show(); };
-  b.addEventListener('click', function () {
-    if (!inn) { try { localStorage.setItem('ls_next', location.pathname); } catch (e) {} location.href = '/login/?next=' + encodeURIComponent(location.pathname); return; }
-    if (!cur) return;
-    var on = !(keys && keys.indexOf(cur) >= 0); b.disabled = true;
-    fetch('/api/fav/set', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ k: cur, on: on }) })
-      .then(function (r) { return r.json().then(function (j) { return [r, j]; }); }).then(function (x) {
-        b.disabled = false;
-        if (x[0].status === 401) { location.href = '/login/?next=' + encodeURIComponent(location.pathname); return; }
-        if (!x[0].ok) { b.textContent = x[1].error || 'エラー'; return; }
-        keys = keys || []; if (on) keys.push(cur); else keys = keys.filter(function (k) { return k !== cur; });
-        try { sessionStorage.setItem('favk', JSON.stringify({ t: Date.now(), k: keys })); } catch (e) {}
-        show();
-      }).catch(function () { b.disabled = false; });
-  });
+  var b = document.getElementById('lbFav'); if (!b || !window.Fav) return;
+  var cur = '';
+  function show() { var on = Fav.has(cur); b.classList.toggle('on', on); b.textContent = on ? '♥ 登録済み' : '♡ お気に入り'; }
+  window.__lbFav = function (url) { cur = String(url || '').replace(/^https?:\/\/[^\/]+/, '').replace(/^\/|\/$/g, ''); show(); Fav.load(show); };
+  Fav.onChange(show);
+  b.addEventListener('click', function () { Fav.toggle(cur, b); });
 })();
 </script>
 </body>

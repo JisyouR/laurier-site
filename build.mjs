@@ -554,7 +554,7 @@ if(inn){var c=null;try{c=JSON.parse(sessionStorage.getItem('favk')||'null')}catc
  var use=function(ks){on=ks.indexOf(k)>=0;show()};
  if(c&&Date.now()-c.t<300000)use(c.k);else fetch('/api/fav',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j)return;var ks=j.items.map(function(x){return x.k});try{sessionStorage.setItem('favk',JSON.stringify({t:Date.now(),k:ks}))}catch(e){}use(ks)}).catch(function(){});}
 b.addEventListener('click',function(){
- if(!inn){try{localStorage.setItem('ls_next',location.pathname)}catch(e){}location.href='/login/?next='+encodeURIComponent(location.pathname);return}
+ if(!inn){if(window.Fav){Fav.login();return}try{localStorage.setItem('ls_next',location.pathname)}catch(e){}location.href='/login/?next='+encodeURIComponent(location.pathname);return}
  b.disabled=true;fetch('/api/fav/set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,on:!on})}).then(function(r){return r.json().then(function(j){return[r,j]})}).then(function(x){b.disabled=false;
   if(x[0].status===401){location.href='/login/?next='+encodeURIComponent(location.pathname);return}
   if(!x[0].ok){document.getElementById('cpFavT').textContent=x[1].error||'エラーが起きました';return}on=x[1].on;show();try{sessionStorage.removeItem('favk')}catch(e){}}).catch(function(){b.disabled=false})});})();`;
@@ -684,6 +684,7 @@ ${footer}
     }).catch(function () {});
   })();
 </script>
+<script src="/fav.js"></script>
 <script>${FAV_BTN_JS}</script>
 <script>try { gtag('event', 'page_view', { page_title: document.title, page_location: location.href, store: ${JSON.stringify(s.store)}, page_kind: 'カード' }); } catch (e) {}</script>
 </body>
