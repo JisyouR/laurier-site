@@ -267,6 +267,7 @@ async function main() {
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildAccount(shops.find(x => x.dir === 'akiba2/ua/'));
   buildAdmin();
+  await buildLottery(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
@@ -1373,6 +1374,114 @@ fetch('/api/fav',{credentials:'same-origin'}).then(function(r){if(r.status===401
     ld: crumbsLd([['TOP', '/'], ['マイページ', '/mypage/'], ['お気に入り', '/favorites/']]), crumbs: [['TOP', '/'], ['マイページ', '/mypage/'], ['お気に入り', '/favorites/']], body, script })
     .replace('</head>', '<meta name="robots" content="noindex,nofollow">\n</head>');
   write(path.join(OUT, 'favorites', 'index.html'), html);
+}
+
+// ---------- 抽選・予約情報（/chusen/）。データは Supabase（トレカ抽選ナビと同じDB）から読む ----------
+// Netlify の環境変数 SUPABASE_URL・SUPABASE_KEY があるときだけ作る。LOTTERY_PUBLIC=1 にするまでは検索に出さず、サイトからもリンクしない
+// 表の名前は LOTTERY_TABLES（既定：lotteries,products,shops）で変えられる。列の名前は下の pick() の候補から自動で探す
+const LOTTERY_PUBLIC = process.env.LOTTERY_PUBLIC === '1';
+async function lotteryData() {
+  if (FIXTURE_DIR) { const f = path.join(FIXTURE_DIR, 'lottery.json'); return fs.existsSync(f) ? JSON.parse(read(f)) : null; }
+  const base = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), key = process.env.SUPABASE_KEY || '';
+  if (!base || !key) return null;
+  const [tl, tp, ts] = (process.env.LOTTERY_TABLES || 'lotteries,products,shops').split(',').map(x => x.trim());
+  const all = async t => {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await fetch(`${base}/rest/v1/${t}?select=*`, { headers: { apikey: key, authorization: 'Bearer ' + key, range: `${from}-${from + 999}` } });
+      if (!r.ok) throw new Error(`${t}: HTTP ${r.status} ${(await r.text()).slice(0, 120)}`);
+      const rows = await r.json(); out.push(...rows);
+      if (rows.length < 1000) return out;
+    }
+  };
+  return { lotteries: await all(tl), products: await all(tp).catch(() => []), shops: await all(ts).catch(() => []) };
+}
+const pick = (o, ...names) => { for (const n of names) if (o && o[n] != null && o[n] !== '') return o[n]; return null; };
+const GENRES = { pokemon: 'ポケカ', onepiece: 'ワンピース', yugioh: '遊戯王', duelmasters: 'デュエマ', dragonball: 'ドラゴンボール', unionarena: 'ユニアリ', weiss: 'ヴァイス', other: 'その他' };
+const METHODS = { web: 'Web応募', app: 'アプリ応募', store: '店頭応募', line: 'LINE応募', x: 'X応募', twitter: 'X応募', mail: 'メール応募' };
+function lotteryRows(d) {
+  const byId = rows => new Map(rows.map(r => [String(pick(r, 'id', 'uuid')), r]));
+  const P = byId(d.products || []), S = byId(d.shops || []);
+  return (d.lotteries || []).map(l => {
+    const p = P.get(String(pick(l, 'product_id', 'product'))) || l.products || l.product || {};
+    const sh = S.get(String(pick(l, 'shop_id', 'shop', 'store_id'))) || l.shops || l.shop || {};
+    const g = String(pick(p, 'genre', 'genre_slug', 'category') || pick(l, 'genre') || 'other');
+    const m = pick(l, 'method', 'apply_method', 'entry_method');
+    return {
+      id: String(pick(l, 'id', 'uuid')),
+      product: String(pick(p, 'name', 'title') || pick(l, 'product_name', 'title', 'name') || ''),
+      image: pick(p, 'image_url', 'image', 'thumbnail_url'),
+      shop: String(pick(sh, 'name', 'title') || pick(l, 'shop_name') || ''),
+      genre: g, genreName: GENRES[g] || g,
+      label: pick(l, 'label', 'kind', 'type_label', 'note_short'),
+      start: pick(l, 'start_at', 'starts_at', 'apply_start', 'start_date', 'open_at'),
+      end: pick(l, 'end_at', 'ends_at', 'apply_end', 'end_date', 'deadline', 'close_at'),
+      result: pick(l, 'result_at', 'announce_at', 'result_date'),
+      method: m ? (METHODS[String(m).toLowerCase()] || String(m)) : null,
+      area: pick(l, 'area', 'region', 'area_label'),
+      url: pick(l, 'apply_url', 'url', 'source_url', 'link'),
+      hidden: pick(l, 'is_hidden', 'hidden', 'deleted_at') ? true : (l.published === false || l.is_published === false),
+    };
+  }).filter(x => x.id && x.product && !x.hidden && /^https?:\/\//.test(String(x.url || 'https://')));
+}
+async function buildLottery(s, sitemap) {
+  if (!s) return;
+  let d;
+  try { d = await lotteryData(); } catch (e) { console.warn('  抽選情報を読めません：', e.message); return; }
+  if (!d) { console.log('  抽選情報：Supabase の設定（SUPABASE_URL・SUPABASE_KEY）がないので作りません'); return; }
+  const rows = lotteryRows(d);
+  const now = Date.now(), ms = t => t ? new Date(t).getTime() : NaN;
+  const phase = x => ms(x.start) > now ? 'upcoming' : (ms(x.end) < now ? 'closed' : 'open');
+  const open = rows.filter(x => phase(x) === 'open').sort((a, b) => (ms(a.end) || 9e15) - (ms(b.end) || 9e15));
+  const upcoming = rows.filter(x => phase(x) === 'upcoming').sort((a, b) => ms(a.start) - ms(b.start));
+  const closed = rows.filter(x => phase(x) === 'closed').sort((a, b) => ms(b.end) - ms(a.end)).slice(0, 30);
+  const wd = '日月火水木金土';
+  const fmt = (t, time) => { if (!t) return ''; const j = new Date(new Date(t).getTime() + 9 * 3600e3); return `${j.getUTCMonth() + 1}/${j.getUTCDate()}(${wd[j.getUTCDay()]})` + (time ? ` ${String(j.getUTCHours()).padStart(2, '0')}:${String(j.getUTCMinutes()).padStart(2, '0')}` : ''); };
+  const card = x => `<article class="lt" data-g="${esc(x.genre)}" data-s="${esc(x.start || '')}" data-e="${esc(x.end || '')}">
+  <div class="lt-top"><span class="lt-g">${esc(x.genreName)}</span><span class="lt-st"></span></div>
+  <h3>${esc(x.product)}</h3>
+  <p class="lt-shop">${esc(x.shop)}${x.label ? ` <span>${esc(x.label)}</span>` : ''}</p>
+  <dl><div><dt>受付</dt><dd>${x.start ? fmt(x.start) + ' 〜 ' : ''}<b>${x.end ? fmt(x.end, true) : '終了日未定'}</b></dd></div>${x.result ? `<div><dt>発表</dt><dd>${fmt(x.result)}</dd></div>` : ''}</dl>
+  <div class="lt-foot">${x.method ? `<span>${esc(x.method)}</span>` : ''}${x.area ? `<span>${esc(x.area)}</span>` : ''}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener nofollow">応募ページ ↗</a>` : ''}</div>
+</article>`;
+  const sec = (id, h, list, empty) => `<section id="${id}"><h2>${h}<small>${list.length}件</small></h2>${list.length ? `<div class="lt-grid">${list.map(card).join('\n')}</div>` : `<p class="lt-empty">${empty}</p>`}</section>`;
+  const genres = [...new Set(rows.filter(x => phase(x) !== 'closed').map(x => x.genre))];
+  const body = `<style>
+.lt-wrap{max-width:960px;margin:0 auto}.lt-wrap h1{font-size:22px;margin:4px 0 6px;color:#1e1b2e}.lt-lead{font-size:13px;line-height:1.8;color:#6b6780;margin:0 0 12px}
+.lt-f{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}.lt-f button{flex:none;height:34px;padding:0 14px;border:1.5px solid #d9d4e8;border-radius:999px;background:#fff;color:#1e1b2e;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer}.lt-f button.on{background:#6d4aa6;border-color:#6d4aa6;color:#fff}
+.lt-wrap h2{font-size:17px;margin:18px 0 10px;color:#1e1b2e}.lt-wrap h2 small{font-size:12px;color:#9a96ab;margin-left:8px;font-weight:700}
+.lt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.lt{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 8px rgba(109,74,166,.05)}
+.lt-top{display:flex;justify-content:space-between;align-items:center}.lt-g{font-size:11px;font-weight:800;color:#6d4aa6;background:#ede9fe;padding:2px 9px;border-radius:999px}
+.lt-st{font-size:12px;font-weight:900;color:#2e9e75}.lt-st.soon{color:#dc2626}.lt-st.up{color:#2f63b8}.lt-st.end{color:#9a96ab}
+.lt h3{font-size:15px;line-height:1.5;margin:2px 0 0;color:#1e1b2e}.lt-shop{font-size:13px;font-weight:700;color:#3d3a52;margin:0}.lt-shop span{font-size:11px;font-weight:700;color:#6b6780;background:#f1eff7;padding:1px 7px;border-radius:6px;margin-left:4px}
+.lt dl{margin:2px 0;font-size:12.5px;color:#3d3a52}.lt dl div{display:flex;gap:8px}.lt dt{color:#9a96ab;flex:none}.lt dd{margin:0}.lt dd b{color:#1e1b2e}
+.lt-foot{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:6px}.lt-foot span{font-size:11px;font-weight:700;color:#6b6780;border:1px solid #e7e3f1;border-radius:6px;padding:2px 7px}
+.lt-foot a{margin-left:auto;font-size:13px;font-weight:900;color:#fff;background:linear-gradient(90deg,#6d4aa6,#2f63b8);padding:8px 14px;border-radius:10px;text-decoration:none}
+.lt-empty{font-size:13px;color:#6b6780;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:18px;text-align:center}.lt-note{font-size:11.5px;line-height:1.8;color:#9a96ab;margin-top:20px}
+#closed .lt{opacity:.7}
+</style>
+<div class="lt-wrap"><h1>トレカの抽選・予約情報まとめ</h1>
+<p class="lt-lead">ポケカ・ワンピース・ユニアリなどの抽選販売・予約の情報を、締切が近い順にまとめています（${mdj(TODAY)}更新）。</p>
+<div class="lt-f" id="ltF"><button data-g="" class="on">すべて</button>${genres.map(g => `<button data-g="${esc(g)}">${esc(GENRES[g] || g)}</button>`).join('')}</div>
+${sec('open', '受付中の抽選', open, '今、受付中の抽選はありません。')}
+${sec('upcoming', 'これから始まる抽選', upcoming, 'これから始まる抽選はまだありません。')}
+${sec('closed', '受付が終わった抽選', closed, '')}
+<p class="lt-note">※ 各店舗が公開している情報をまとめたものです。応募の条件や期間は変わることがあります。必ず応募ページで最新の内容を確認してください。当店（ローリエ本舗）の抽選ではないものも含みます。</p></div>`;
+  const script = `(function(){var now=Date.now();[].forEach.call(document.querySelectorAll('.lt'),function(a){var s=Date.parse(a.getAttribute('data-s')),e=Date.parse(a.getAttribute('data-e')),t=a.querySelector('.lt-st'),d;
+if(s>now){d=Math.ceil((s-now)/864e5);t.textContent=d<=1?'まもなく開始':'開始まで'+d+'日';t.className='lt-st up'}
+else if(e<now){t.textContent='受付終了';t.className='lt-st end'}
+else if(isNaN(e)){t.textContent='受付中'}
+else{d=Math.floor((e-now)/864e5);t.textContent=d<1?'本日締切':'あと'+d+'日';if(d<3)t.className='lt-st soon'}});
+var f=document.getElementById('ltF');f.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var g=b.getAttribute('data-g');[].forEach.call(f.children,function(x){x.classList.toggle('on',x===b)});
+[].forEach.call(document.querySelectorAll('.lt'),function(a){a.style.display=!g||a.getAttribute('data-g')===g?'':'none'})});})();`;
+  const css = writeSharedCss(s), crumbs = [['TOP', '/'], ['抽選・予約情報', '/chusen/']];
+  let html = rankShell(s, css, { title: `トレカの抽選・予約情報まとめ【${mdj(TODAY)}更新】｜ポケカ・ワンピース・ユニアリ｜ローリエ本舗`,
+    desc: 'ポケモンカード・ワンピースカード・ユニオンアリーナなどの抽選販売・予約情報を、締切が近い順にまとめています。', url: '/chusen/', ld: crumbsLd(crumbs), crumbs, body, script });
+  if (!LOTTERY_PUBLIC) html = html.replace('</head>', '<meta name="robots" content="noindex,nofollow">\n</head>');
+  else if (sitemap) sitemap.push(['/chusen/', TODAY, 'daily', '0.7']);
+  write(path.join(OUT, 'chusen', 'index.html'), html);
+  console.log(`  抽選情報：受付中 ${open.length}／開始前 ${upcoming.length}／終了 ${closed.length}（${LOTTERY_PUBLIC ? '公開' : '非公開・noindex'}）`);
 }
 
 // ---------- ログイン（/login/・/login/verify/・/mypage/）。検索には出さない。まだサイトからリンクしない ----------
