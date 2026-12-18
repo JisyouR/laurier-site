@@ -275,6 +275,8 @@ async function main() {
     sitemap.map(([p, lm, cf, pr]) => `  <url><loc>${esc(ORIGIN + p)}</loc><lastmod>${lm}</lastmod><changefreq>${cf}</changefreq><priority>${pr}</priority></url>`).join('\n') +
     '\n</urlset>\n';
   write(path.join(OUT, 'sitemap.xml'), xml);
+  writeFavData();
+  buildFavorites(shops.find(x => x.dir === 'akiba2/ua/'));
   addAccountLinks();
   console.log(`完了：作品ページ ${nTitles}／ランキング ${shops.reduce((a, s) => a + (s.nRank || 0), 0)}／キャラ ${shops.reduce((a, s) => a + (s.nChara || 0), 0)}／PSA10別 ${shops.reduce((a, s) => a + (s.nPsa || 0), 0)}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
 }
@@ -524,6 +526,39 @@ function priceAt(h, days, dateStr) {  // dateStr 時点の価格（それ以前�
 }
 function daysBefore(n) { const d = new Date(TODAY + 'T00:00:00+09:00'); d.setDate(d.getDate() - n); return new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10); }
 
+// ---------- お気に入り：一覧ページ用のカードデータ（/data/fav/<番号>.json）----------
+// キー＝カードページの場所（例：akiba2/ua/c/10429）。値＝[名前, レアリティ, 型番, 画像, 価格|null, 7日分の価格(8点), 店, ページ]
+const FAV = new Map();
+function favHash(k) { let h = 5381; for (let i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h % 64; }
+function favCollect(s, c, H, days) {
+  const key = cardUrl(s, c).replace(/^\/|\/$/g, '');
+  const price = !c.retired && !c.catalog && typeof c.price === 'number' ? c.price : null;
+  let sp = null;
+  if (H && H.length && days) {
+    sp = [];
+    for (let i = 7; i >= 1; i--) sp.push(priceAt(H, days, daysBefore(i)));
+    sp.push(price != null ? price : priceAt(H, days, TODAY));
+  }
+  FAV.set(key, [c.name, c.rarity || '', c.model || '', c.imageUrl ? small(c.imageUrl, 160) : '', price, sp, s.shop, s.page || '']);
+}
+function writeFavData() {
+  const shards = Array.from({ length: 64 }, () => ({}));
+  for (const [k, v] of FAV) shards[favHash(k)][k] = v;
+  shards.forEach((o, i) => write(path.join(OUT, 'data', 'fav', i + '.json'), JSON.stringify({ updated: TODAY, cards: o })));
+  console.log(`  お気に入り用データ：${FAV.size}枚`);
+}
+// カードページの「お気に入りに追加」ボタン
+const FAV_BTN_JS = `(function(){var b=document.getElementById('cpFav');if(!b)return;var k=b.getAttribute('data-k'),on=false,inn=/(^|; )ls_in=1/.test(document.cookie);
+function show(){document.getElementById('cpFavI').textContent=on?'♥':'♡';document.getElementById('cpFavT').textContent=on?'お気に入りに登録済み':'お気に入りに追加';b.style.background=on?'#d6336c':'#fff';b.style.color=on?'#fff':'#d6336c';}
+if(inn){var c=null;try{c=JSON.parse(sessionStorage.getItem('favk')||'null')}catch(e){}
+ var use=function(ks){on=ks.indexOf(k)>=0;show()};
+ if(c&&Date.now()-c.t<300000)use(c.k);else fetch('/api/fav',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j)return;var ks=j.items.map(function(x){return x.k});try{sessionStorage.setItem('favk',JSON.stringify({t:Date.now(),k:ks}))}catch(e){}use(ks)}).catch(function(){});}
+b.addEventListener('click',function(){
+ if(!inn){try{localStorage.setItem('ls_next',location.pathname)}catch(e){}location.href='/login/?next='+encodeURIComponent(location.pathname);return}
+ b.disabled=true;fetch('/api/fav/set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,on:!on})}).then(function(r){return r.json().then(function(j){return[r,j]})}).then(function(x){b.disabled=false;
+  if(x[0].status===401){location.href='/login/?next='+encodeURIComponent(location.pathname);return}
+  if(!x[0].ok){document.getElementById('cpFavT').textContent=x[1].error||'エラーが起きました';return}on=x[1].on;show();try{sessionStorage.removeItem('favk')}catch(e){}}).catch(function(){b.disabled=false})});})();`;
+
 // ---------- カード1枚のページ ----------
 function cardPage(s, shops, c, updated, cssPath) {
   const { base, shop, page, tpl } = s;
@@ -543,6 +578,7 @@ function cardPage(s, shops, c, updated, cssPath) {
   let moveTxt = '', badge = '';
   const R = !!c.retired;
   const lastStr = fmtPrice(c.price);
+  favCollect(s, c, H, days);
   if (R && !c.catalog && H && H.length) {
     const first = H[0];
     moveTxt = `記録開始（${jdate(days[first[0]])}）から、買取表に載っていた最後の日（${jdate(c.lastDate)}）までの推移です。`;
@@ -595,6 +631,7 @@ ${header}
       : `<div class="cp-price" id="cpBox"><span id="cpLabel">${esc(shop)} の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
       ${badge}
       <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>`}
+      <button type="button" class="cp-fav" id="cpFav" data-k="${esc(cardUrl(s, c).replace(/^\/|\/$/g, ''))}" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:46px;margin:10px 0 4px;border:1.5px solid #f0b4c0;border-radius:12px;background:#fff;color:#d6336c;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer"><span id="cpFavI" aria-hidden="true">♡</span><span id="cpFavT">お気に入りに追加</span></button>
       ${chart || !c.catalog ? `<section class="cp-chart cp-chart-top" aria-labelledby="cpChartH"><h2 id="cpChartH">買取価格の推移</h2>${chart || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>` : ''}
       <a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表を見る<small>全${sameAll.length}種のカードを掲載</small></span><span aria-hidden="true">›</span></a>
     </div>
@@ -647,6 +684,7 @@ ${footer}
     }).catch(function () {});
   })();
 </script>
+<script>${FAV_BTN_JS}</script>
 <script>try { gtag('event', 'page_view', { page_title: document.title, page_location: location.href, store: ${JSON.stringify(s.store)}, page_kind: 'カード' }); } catch (e) {}</script>
 </body>
 </html>
@@ -1249,6 +1287,82 @@ export const config = { path: [${JSON.stringify(ADMIN_PATH.slice(0, -1))}, ${JSO
   console.log('  管理画面：関数を書き出しました');
 }
 
+// ---------- お気に入り一覧（/favorites/）。ログインした会員だけ。検索には出さない ----------
+function buildFavorites(s) {
+  if (!s) return;
+  const css = writeSharedCss(s);
+  const body = `<style>
+.fv{max-width:640px;margin:0 auto}
+.fv-sum{background:linear-gradient(135deg,#2f63b8,#4a82d0);color:#fff;border-radius:18px;padding:18px;margin-bottom:12px}
+.fv-sum small{display:block;font-size:12px;font-weight:700;opacity:.9}.fv-sum b{display:block;font-size:30px;font-weight:900;margin:2px 0 6px}
+.fv-sum .r{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700}
+.fv-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 8px;font-size:13px;color:#5b5675}
+.fv-bar select{height:36px;border:1.5px solid #d6dff0;border-radius:10px;padding:0 8px;font-size:13px;font-family:inherit;background:#fff}
+.fv-list{background:#fff;border-radius:18px;padding:4px 12px;box-shadow:0 2px 10px rgba(31,29,46,.05)}
+.fv-r{display:grid;grid-template-columns:62px 1fr 96px 14px;gap:10px;align-items:center;padding:12px 0;border-top:1px solid #eef2f9}
+.fv-r:first-child{border-top:0}
+.fv-r img{width:62px;height:86px;object-fit:contain;border-radius:4px;background:#f4f6fb}
+.fv-m{min-width:0}.fv-p{font-size:21px;font-weight:900;color:#e03151;line-height:1.2}.fv-p small{font-size:13px;margin-left:2px}
+.fv-p.off{font-size:13px;color:#7a7494}
+.fv-q{display:flex;align-items:center;gap:5px;margin:6px 0 4px;font-size:12.5px;font-weight:800;white-space:nowrap}.fv-q span{flex:none}
+.fv-q button{flex:none;width:28px;padding:0;height:28px;border:1.5px solid #d6dff0;border-radius:8px;background:#fff;font-size:16px;line-height:1;cursor:pointer;font-family:inherit}
+.fv-q input{flex:none;width:44px;padding:0;height:28px;border:1.5px solid #d6dff0;border-radius:8px;text-align:center;font-size:14px;font-weight:800;font-family:inherit}
+.fv-n{font-size:12.5px;color:#3d3a52;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv-s{text-align:center}.fv-s svg{width:96px;height:40px;display:block}
+.fv-c{font-size:11.5px;font-weight:800;white-space:nowrap}.up{color:#dc2626}.dn{color:#2563eb}.eq{color:#7a7494}
+.fv-go{color:#a3a9b8;font-size:22px;text-decoration:none;font-weight:700}
+.fv-del{border:0;background:none;color:#a3a9b8;font-size:11px;text-decoration:underline;cursor:pointer;padding:0;margin-top:4px;font-family:inherit;white-space:nowrap}
+.fv-empty{text-align:center;padding:40px 16px;color:#5b5675;font-size:14px;line-height:1.8}
+.fv-btn{display:inline-block;margin-top:12px;background:#2f63b8;color:#fff;padding:12px 22px;border-radius:12px;font-weight:800;text-decoration:none}
+</style>
+<div class="fv"><h1 style="font-size:22px;margin:4px 0 12px">♥ お気に入りのカード</h1><div id="fv"><p class="fv-empty">読み込み中…</p></div></div>`;
+  const script = `(function(){
+var box=document.getElementById('fv'),items=[],data={},sort='new',timers={};
+function yen(n){return '¥'+Math.round(n).toLocaleString('ja-JP')}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function hash(k){var h=5381;for(var i=0;i<k.length;i++)h=((h*33)^k.charCodeAt(i))>>>0;return h%64}
+function login(){box.innerHTML='<div class="fv-list"><div class="fv-empty">お気に入りは、ログインすると使えます。<br><a class="fv-btn" href="/login/?next=%2Ffavorites%2F">ログイン / 新規登録</a></div></div>'}
+if(!/(^|; )ls_in=1/.test(document.cookie)){login();return}
+function spark(sp){if(!sp)return{svg:'',d:null};var v=sp.filter(function(x){return typeof x==='number'});if(v.length<2)return{svg:'',d:null};
+ var mn=Math.min.apply(null,v),mx=Math.max.apply(null,v);if(mn===mx){mn-=1;mx+=1}var W=96,H=40,pts=[];
+ sp.forEach(function(x,i){if(typeof x==='number')pts.push([(i/(sp.length-1))*(W-4)+2,(1-(x-mn)/(mx-mn))*(H-8)+4])});
+ var first=v[0],last=v[v.length-1],d=last-first,col=d>0?'#dc2626':d<0?'#2563eb':'#9aa3b8';
+ return{svg:'<svg viewBox="0 0 '+W+' '+H+'"><polyline points="'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+'" fill="none" stroke="'+col+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>',d:d,first:first}}
+function render(){
+ if(!items.length){box.innerHTML='<div class="fv-list"><div class="fv-empty">まだお気に入りのカードがありません。<br>カードのページの「♡ お気に入りに追加」から登録できます。<br><a class="fv-btn" href="/akiba2/ua/">ユニアリ買取表を見る</a></div></div>';return}
+ var rows=items.map(function(it){var c=data[it.k]||null,sp=c?spark(c[5]):{svg:'',d:null};return{it:it,c:c,sp:sp}});
+ var total=0,diff=0,n=0;rows.forEach(function(r){if(r.c&&typeof r.c[4]==='number'){total+=r.c[4]*r.it.q;n+=r.it.q;if(r.sp.d!=null)diff+=r.sp.d*r.it.q}});
+ var key={new:function(a,b){return String(b.it.t).localeCompare(String(a.it.t))},high:function(a,b){return((b.c&&b.c[4])||0)-((a.c&&a.c[4])||0)},up:function(a,b){return(b.sp.d||0)-(a.sp.d||0)},down:function(a,b){return(a.sp.d||0)-(b.sp.d||0)}}[sort];
+ rows.sort(key);
+ box.innerHTML='<div class="fv-sum"><small>所持しているカードの合計買取額（所持数 × 買取価格）</small><b>'+yen(total)+'</b><div class="r"><span>7日前と比べて <span style="background:rgba(255,255,255,.2);padding:1px 8px;border-radius:999px">'+(diff>0?'+':diff<0?'−':'±')+yen(Math.abs(diff)).replace('¥','')+'円</span></span><span>'+items.length+'種類・'+n+'枚</span></div></div>'
+ +'<div class="fv-bar"><span>※ 価格は買取表の価格です（状態により減額あり）</span><select id="fvS"><option value="new">登録が新しい順</option><option value="high">買取価格が高い順</option><option value="up">値上がり順</option><option value="down">値下がり順</option></select></div>'
+ +'<div class="fv-list">'+rows.map(function(r){var c=r.c,it=r.it,u='/'+it.k+'/';
+  if(!c)return'<div class="fv-r"><div></div><div class="fv-m"><p class="fv-p off">このカードは見つかりません</p><div class="fv-q"><button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div></div><div></div><div></div></div>';
+  var pr=typeof c[4]==='number'?'<p class="fv-p">'+Math.round(c[4]).toLocaleString('ja-JP')+'<small>円</small></p>':'<p class="fv-p off">現在は買取表に掲載なし</p>';
+  var d=r.sp.d,ch=d==null?'':'<div class="fv-c '+(d>0?'up':d<0?'dn':'eq')+'">'+(d>0?'+ ':d<0?'− ':'± ')+Math.abs(d).toLocaleString('ja-JP')+'円'+(r.sp.first?'('+(d>0?'+':d<0?'−':'')+(Math.abs(d)/r.sp.first*100).toFixed(1)+'%)':'')+'</div>';
+  return'<div class="fv-r"><a href="'+u+'">'+(c[3]?'<img src="'+esc(c[3])+'" alt="" loading="lazy">':'')+'</a><div class="fv-m">'+pr
+  +'<div class="fv-q"><span>所持数</span><button data-m="'+esc(it.k)+'" aria-label="減らす">−</button><input inputmode="numeric" value="'+it.q+'" data-i="'+esc(it.k)+'" aria-label="所持数"><button data-p="'+esc(it.k)+'" aria-label="増やす">＋</button></div>'
+  +'<a class="fv-n" href="'+u+'" style="display:block;text-decoration:none">'+esc(c[0])+(c[1]?' '+esc(c[1]):'')+' ['+esc(c[2])+']</a></div>'
+  +'<div class="fv-s">'+r.sp.svg+ch+'<button class="fv-del" data-del="'+esc(it.k)+'">お気に入り解除</button></div><a class="fv-go" href="'+u+'" aria-label="カードのページへ">›</a></div>'}).join('')+'</div>';
+ var sel=document.getElementById('fvS');sel.value=sort;sel.onchange=function(){sort=sel.value;render()};
+}
+function find(k){for(var i=0;i<items.length;i++)if(items[i].k===k)return items[i]}
+function saveQty(k,q){clearTimeout(timers[k]);timers[k]=setTimeout(function(){fetch('/api/fav/qty',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,q:q})})},600)}
+box.addEventListener('click',function(e){var t=e.target,k;
+ if((k=t.getAttribute('data-p'))||(k=t.getAttribute('data-m'))){var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,it.q+(t.hasAttribute('data-p')?1:-1)));saveQty(k,it.q);render()}
+ else if(k=t.getAttribute('data-del')){t.disabled=true;fetch('/api/fav/set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({k:k,on:false})}).then(function(){items=items.filter(function(x){return x.k!==k});try{sessionStorage.removeItem('favk')}catch(e){}render()})}});
+box.addEventListener('change',function(e){var k=e.target.getAttribute('data-i');if(!k)return;var it=find(k);if(!it)return;it.q=Math.max(0,Math.min(9999,parseInt(e.target.value.replace(/\\D/g,''),10)||0));saveQty(k,it.q);render()});
+fetch('/api/fav',{credentials:'same-origin'}).then(function(r){if(r.status===401){login();throw 0}return r.json()}).then(function(j){items=j.items||[];
+ var need={};items.forEach(function(it){need[hash(it.k)]=1});
+ return Promise.all(Object.keys(need).map(function(n){return fetch('/data/fav/'+n+'.json').then(function(r){return r.json()}).then(function(o){for(var k in o.cards)data[k]=o.cards[k]}).catch(function(){})}))
+}).then(render).catch(function(e){if(e!==0)box.innerHTML='<div class="fv-list"><div class="fv-empty">読み込めませんでした。時間をおいてもう一度お試しください。</div></div>'});
+})();`;
+  const html = rankShell(s, css, { title: 'お気に入りのカード｜ローリエ本舗', desc: 'お気に入りのカードの買取価格と値動き', url: '/favorites/',
+    ld: crumbsLd([['TOP', '/'], ['マイページ', '/mypage/'], ['お気に入り', '/favorites/']]), crumbs: [['TOP', '/'], ['マイページ', '/mypage/'], ['お気に入り', '/favorites/']], body, script })
+    .replace('</head>', '<meta name="robots" content="noindex,nofollow">\n</head>');
+  write(path.join(OUT, 'favorites', 'index.html'), html);
+}
+
 // ---------- ログイン（/login/・/login/verify/・/mypage/）。検索には出さない。まだサイトからリンクしない ----------
 const ACCOUNT_CSS = `<style>
 .ac { max-width: 440px; margin: 0 auto; }
@@ -1310,6 +1424,8 @@ function msg(el, t, ok) { el.textContent = t || ''; el.className = 'ac-msg ' + (
   <button class="ac-btn sub" id="back" type="button">メールアドレスを変える</button>
 </div></div>`, `${api}
 var email = '', timer;
+function nextUrl() { var n = (location.search.match(/[?&]next=([^&]+)/) || [])[1]; try { n = n ? decodeURIComponent(n) : localStorage.getItem('ls_next'); } catch (e) {} return n && (n.charAt(0) === '/' && n.charAt(1) !== '/' && n.indexOf(String.fromCharCode(92)) < 0) ? n : '/mypage/'; }
+try { var nx = (location.search.match(/[?&]next=([^&]+)/) || [])[1]; if (nx) localStorage.setItem('ls_next', decodeURIComponent(nx)); } catch (e) {}
 api('me').then(function (j) { if (j._s === 200) { $('acInMail').textContent = j.email + ' でログインしています。'; $('acIn').hidden = false; $('ac1').hidden = true; } });
 function cool() { var n = 60, b = $('again'); b.disabled = true; clearInterval(timer); timer = setInterval(function () { n--; b.textContent = n > 0 ? 'もう一度メールを送る（' + n + '秒後）' : 'もう一度メールを送る'; if (n <= 0) { b.disabled = false; clearInterval(timer); } }, 1000); }
 function send() {
@@ -1325,7 +1441,7 @@ $('again').addEventListener('click', function () { msg($('m2'), ''); send().then
 $('back').addEventListener('click', function () { $('ac2').hidden = true; $('ac1').hidden = false; $('em').focus(); });
 $('cd').addEventListener('input', function () { this.value = this.value.replace(/\\D/g, '').slice(0, 6); if (this.value.length === 6) $('f2').requestSubmit ? $('f2').requestSubmit() : null; });
 $('f2').addEventListener('submit', function (e) { e.preventDefault(); var c = $('cd').value; if (c.length !== 6) { msg($('m2'), '6桁のコードを入れてください'); return; }
-  $('b2').disabled = true; api('verify', { email: email, code: c }).then(function (j) { $('b2').disabled = false; if (j._s === 200) location.href = '/mypage/'; else msg($('m2'), j.error || 'エラーが起きました'); }); });`);
+  $('b2').disabled = true; api('verify', { email: email, code: c }).then(function (j) { $('b2').disabled = false; if (j._s === 200) { var u = nextUrl(); try { localStorage.removeItem('ls_next'); } catch (e) {} location.href = u; } else msg($('m2'), j.error || 'エラーが起きました'); }); });`);
 
   page('/login/verify/', 'ログイン中…｜ローリエ本舗', [['TOP', '/'], ['ログイン', '/login/']], `<div class="ac"><div class="ac-card">
   <h1 id="vt">ログインしています…</h1><div id="vm" class="ac-msg" hidden></div>
@@ -1334,13 +1450,13 @@ var t = (location.hash.match(/[#&]t=([\\w-]+)/) || [])[1];
 try { history.replaceState(null, '', location.pathname); } catch (e) {}
 if (!t) { $('vt').textContent = 'ログインできませんでした'; msg($('vm'), 'URLが正しくありません。メールのボタンからもう一度開くか、ログイン画面でコードを入れてください。'); $('vb').hidden = false; }
 else api('verify', { token: t }).then(function (j) {
-  if (j._s === 200) { location.replace('/mypage/'); return; }
+  if (j._s === 200) { var u = '/mypage/'; try { var n = localStorage.getItem('ls_next'); if (n && (n.charAt(0) === '/' && n.charAt(1) !== '/' && n.indexOf(String.fromCharCode(92)) < 0)) u = n; localStorage.removeItem('ls_next'); } catch (e) {} location.replace(u); return; }
   $('vt').textContent = 'ログインできませんでした'; msg($('vm'), j.error || 'エラーが起きました'); $('vb').hidden = false; });`);
 
   page('/mypage/', 'マイページ｜ローリエ本舗', [['TOP', '/'], ['マイページ', '/mypage/']], `<div class="ac"><div class="ac-card" id="mp" hidden>
   <h1>マイページ</h1>
   <div><div class="ac-row"><span>メールアドレス</span><b id="mpMail"></b></div><div class="ac-row"><span>登録日</span><b id="mpSince"></b></div></div>
-  <p class="ac-note">カードのお気に入り機能は準備中です。</p>
+  <a class="ac-btn" href="/favorites/">♥ お気に入りのカードを見る</a>
   <button class="ac-btn sub" id="out" type="button">ログアウト</button>
   <button class="ac-btn warn" id="del" type="button">退会する（データを削除）</button>
   <div id="delBox" class="ac-msg err" hidden style="display:flex;flex-direction:column;gap:10px">本当に退会しますか？ メールアドレスとログイン情報がすべて削除され、元に戻せません。
