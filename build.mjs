@@ -1228,7 +1228,7 @@ function render(){var j=data,m=j.members,a=j.active,l=j.logins;
  +'<table><tr><th>メールアドレス</th><th>登録日</th><th>最終ログイン</th></tr>'+j.recent.map(function(r){return'<tr><td class="e">'+esc(show?r.email:mask(r.email))+'</td><td>'+d(r.created_at)+'</td><td>'+d(r.last_login_at)+'</td></tr>'}).join('')+'</table>';
  document.getElementById('re').onclick=load;document.getElementById('sh').onclick=function(){show=!show;render()};}
 function load(){fetch('api/stats',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){data=j;render()})
- .catch(function(){document.title='ページが見つかりません';app.innerHTML='<div class="nf"><h1>ページが見つかりません</h1></div>'})}
+ .catch(function(st){if(st===401){location.reload();return}app.innerHTML='<div class="nf"><h1>管理者のメールアドレスでログインしてください</h1><p>管理画面の数字は、登録された管理者のメールアドレスでログインしているときだけ表示されます。</p><p><a href="/login/" style="display:inline-block;margin-top:10px;background:#2f63b8;color:#fff;padding:12px 22px;border-radius:10px;font-weight:800;text-decoration:none">ログイン画面へ</a></p></div>'})}
 load();
 })();
 </script></body></html>`;
