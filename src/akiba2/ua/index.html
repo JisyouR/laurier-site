@@ -374,7 +374,9 @@
   .lb-acts { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 12px auto 2px; }
   .lb-acts .lb-more { margin: 0; }
   .lb-fav { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 10px 18px; border: 0; border-radius: 999px; background: #fff; color: #d6336c; font-size: 14px; font-weight: bold; font-family: inherit; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.35); -webkit-tap-highlight-color: transparent; }
-  .lb-fav.on { background: #d6336c; color: #fff; }
+  .lb .lb-acts .lb-fav { position: static; z-index: auto; background: #fff; color: #d6336c; }
+  .lb .lb-acts .lb-fav:hover { background: #fff; }
+  .lb .lb-acts .lb-fav.on, .lb .lb-acts .lb-fav.on:hover { background: #d6336c; color: #fff; }
   .lb-fav:active { transform: scale(.97); }
   .lb-more:active { transform: scale(.97); background: #e2e8f0; }
   .lb-more svg { width: 16px; height: 16px; fill: #dc2626; flex: 0 0 auto; }
