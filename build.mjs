@@ -1182,7 +1182,9 @@ function addAccountLinks() {
 
 // ---------- 管理画面（会員数など）。検索にもサイトマップにも出さない ----------
 // URLは Netlify の環境変数 ADMIN_PATH で決める（このリポジトリは公開なので、ここには書かない）。未設定なら作らない
-// データは /api/admin/stats から取る。ADMIN_EMAILS のメールでログインしている人以外には「ページが見つかりません」と出る
+// ページは静的ファイルにせず、ビルドのときに Netlify の関数（netlify/functions/admin-page.mjs）を書き出して、そこから返す
+// ・Basic認証（ADMIN_BASIC_USER / ADMIN_BASIC_PASS）→ ページが開く
+// ・さらに ADMIN_EMAILS のメールでログインしている人だけ、数字（<管理画面>/api/stats）が出る
 function buildAdmin() {
   const key = String(process.env.ADMIN_PATH || '').replace(/[^0-9A-Za-z_-]/g, '');
   if (key.length < 8) { console.log('  管理画面：ADMIN_PATH が未設定なので作りません'); return; }
@@ -1225,12 +1227,26 @@ function render(){var j=data,m=j.members,a=j.active,l=j.logins;
  +'<h2>最近登録した会員（50件）　<button class="btn" id="sh">'+(show?'メールを隠す':'メールを表示')+'</button></h2>'
  +'<table><tr><th>メールアドレス</th><th>登録日</th><th>最終ログイン</th></tr>'+j.recent.map(function(r){return'<tr><td class="e">'+esc(show?r.email:mask(r.email))+'</td><td>'+d(r.created_at)+'</td><td>'+d(r.last_login_at)+'</td></tr>'}).join('')+'</table>';
  document.getElementById('re').onclick=load;document.getElementById('sh').onclick=function(){show=!show;render()};}
-function load(){fetch('/api/admin/stats',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){data=j;render()})
+function load(){fetch('api/stats',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){data=j;render()})
  .catch(function(){document.title='ページが見つかりません';app.innerHTML='<div class="nf"><h1>ページが見つかりません</h1></div>'})}
 load();
 })();
 </script></body></html>`;
-  write(path.join(OUT, ADMIN_PATH, 'index.html'), html);
+  const fn = `// ビルドのときに build.mjs が書き出すファイル（GitHub には入れない）
+import { getDatabase } from '@netlify/database';
+import { handleAdminPage } from '../lib/admin-page-core.mjs';
+const HTML = ${JSON.stringify(html)};
+export default async (req) => {
+  try {
+    return await handleAdminPage(req, { db: getDatabase().sql, admins: process.env.ADMIN_EMAILS,
+      user: process.env.ADMIN_BASIC_USER, pass: process.env.ADMIN_BASIC_PASS, html: HTML, base: ${JSON.stringify(ADMIN_PATH)} });
+  } catch (e) { console.error('admin', e); return new Response('Error', { status: 500 }); }
+};
+export const config = { path: [${JSON.stringify(ADMIN_PATH.slice(0, -1))}, ${JSON.stringify(ADMIN_PATH + '*')}] };
+`;
+  fs.mkdirSync(path.join('netlify', 'functions'), { recursive: true });
+  fs.writeFileSync(path.join('netlify', 'functions', 'admin-page.mjs'), fn);
+  console.log('  管理画面：関数を書き出しました');
 }
 
 // ---------- ログイン（/login/・/login/verify/・/mypage/）。検索には出さない。まだサイトからリンクしない ----------
