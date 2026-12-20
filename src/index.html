@@ -236,6 +236,11 @@
   .hs-rank .no, .hs-rank li:nth-child(3) .no { background: #f1eff7; color: #3d3a52; }
   .hs-rank li:nth-child(1) .no { background: #6b7280; color: #fff; } .hs-rank li:nth-child(2) .no { background: #a35f2b; color: #fff; }
   .hs-more { background: #fff; border: 1px solid #d9d4e8; color: var(--ink); min-height: 48px; }
+  /* 長いカード名・型番は1行で切って「…」にする（1位だけは名前を2行まで） */
+  .hs-rank a { overflow: hidden; }
+  .hs-rank .n, .hs-rank .m, .hs-r1 .m { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .hs-r1 .tx { overflow: hidden; }
+  .hs-r1 .n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   /* 切り替えタブ：薄紫の丸い枠の中で、選んだ方が白いつまみになる */
   .hs-tabs { gap: 4px; padding: 4px; border-radius: 999px; background: #e9e5f4; }
   .hs-tabs button, .hs-tabs.st button:first-child, .hs-tabs.st button:last-child { min-height: 38px; border: 0; border-radius: 999px; background: transparent; color: #5a5670; font-weight: 700; }
