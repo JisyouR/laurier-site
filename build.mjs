@@ -716,6 +716,7 @@ function cardHead(tpl, { title, desc, url, image, cssPath, ld }) {
 }
 
 // ---------- 相場まとめ ----------
+const SOUBA_ART = new Map();   // 記事ID → 記事の中身（トップの「今週の値上がりカード」で10枚出すのに使う）
 async function buildSouba(shops, list, sitemap) {
   const sp = path.join(SRC, 'souba/index.html');
   const tpl = read(sp);
@@ -749,6 +750,7 @@ async function buildSouba(shops, list, sitemap) {
     let a;
     try { a = await getJSON('api=souba&id=' + encodeURIComponent(meta.id)); } catch (e) { console.warn('  記事の取得失敗：', meta.id, e.message); continue; }
     if (!a || a.error || !a.start) continue;
+    SOUBA_ART.set(meta.id, a);
     const p = artUrl(a.id), shop = SHOP[a.stream] || 'ローリエ本舗';
     const full = `${a.label} 買取相場まとめ｜${a.start.slice(0, 4)}年${mdj(a.start)}〜${mdj(a.end)}`;
     const desc = `${shop}の${a.label}の買取相場（${md(a.start)}〜${md(a.end)}）。` + (a.summary || []).join('。') + '。値上がり・値下がりランキングとタイトル別の動きをまとめました。';
@@ -793,11 +795,15 @@ function buildHome(shops, souba, notice) {
   // 1) 今週の値上がりカード（相場まとめの最新の週から）：ユニオンアリーナ／ポケカのタブ
   const lat = (souba && souba.latest) || {};
   const upRow = (k, defShop, id, hidden) => {
-    const items = ((lat[k] && lat[k].up) || []).slice(0, 10).map(x => {
+    // 一覧の「最新」には上位3枚しか入っていないので、記事の中身（10枚）があればそちらを使う
+    const short = (lat[k] && lat[k].up) || [], art = lat[k] && SOUBA_ART.get(lat[k].id);
+    const src = art && (art.up || []).length > short.length ? art.up : short;
+    const items = src.slice(0, 10).map(x => {
       const s = shops.find(o => o.base === x.bs) || defShop;
       if (!s) return '';
       const c = s.byMRN.get([x.m, x.r, x.n].map(v => String(v ?? '').trim()).join('|'));
-      return `<a class="hs-up" href="${c ? cardUrl(s, c) : s.base}"><span class="im">${x.img ? `<img src="${esc(small(x.img, 280))}" alt="${esc(x.n)}" loading="lazy" decoding="async">` : ''}<span class="d">▲ +${yen(x.d)}</span></span>` +
+      const img = x.img || (short.find(y => y.m === x.m && y.n === x.n && y.r === x.r) || {}).img || (c && c.imageUrl) || '';
+      return `<a class="hs-up" href="${c ? cardUrl(s, c) : s.base}"><span class="im">${img ? `<img src="${esc(small(img, 280))}" alt="${esc(x.n)}" loading="lazy" decoding="async">` : ''}<span class="d">▲ +${yen(x.d)}</span></span>` +
         `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span></span></a>`;
     }).join('');
     return `<div class="hs-row" id="${id}"${hidden ? ' hidden' : ''}>${items || '<p class="hs-note">今週は値上がりしたカードがありませんでした。</p>'}</div>`;
