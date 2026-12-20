@@ -111,12 +111,12 @@
   @media (min-width: 900px) { .pop { margin-top: 44px; } .pop h2 { font-size: 24px; } }
 
   /* 買取表を見る（ページの最後） */
-  .pl { margin: 28px 16px 0; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 6px 20px rgba(91, 61, 179, .10); }
-  .pl h2 { font-size: 17px; }
-  .pl-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-  .pl-g a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 54px; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 900; text-align: center; }
-  .pl-g a small { font-size: 11px; font-weight: 700; }
-  .pl-g .h { background: linear-gradient(135deg, #5b3db3, #8b6fe0); } .pl-g .n { background: linear-gradient(135deg, #2f63b8, #4a82d0); }
+  .bl { margin: 28px 16px 0; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 6px 20px rgba(91, 61, 179, .10); }
+  .bl h2 { font-size: 17px; }
+  .bl-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .bl-g a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 54px; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 900; text-align: center; }
+  .bl-g a small { font-size: 11px; font-weight: 700; }
+  .bl-g .h { background: linear-gradient(135deg, #5b3db3, #8b6fe0); } .bl-g .n { background: linear-gradient(135deg, #2f63b8, #4a82d0); }
 
   /* パソコン：バナーを横いっぱい、2店舗を横に並べる */
   @media (min-width: 900px) {
@@ -130,7 +130,7 @@
     .st-tx { gap: 10px; } .badge { font-size: 18px; padding: 4px 18px; } .floor, .hours { font-size: 14px; } .tags span { font-size: 12px; padding: 3px 10px; }
     .cta { padding: 0 18px 14px; gap: 10px; } .go { min-height: 54px; font-size: 15px; border-radius: 14px; }
     .sub a, .sub button { min-height: 48px; font-size: 13px; }
-    .pl { display: none; }
+    .bl { display: none; }
   }
 
 
@@ -346,9 +346,9 @@
   <div id="repList"></div>
 </section>
 
-<section class="pl" aria-labelledby="h-pl">
+<section class="bl" aria-labelledby="h-pl">
   <h2 id="h-pl">買取表を見る</h2>
-  <div class="pl-g">
+  <div class="bl-g">
     <a class="h" href="/honten/"><small>本店</small>ポケカ・PSA買取表</a>
     <a class="n" href="/akiba2/pokeca/"><small>2号店</small>ポケカ・PSA買取表</a>
     <a class="h" href="/honten/ua/"><small>本店</small>ユニアリ買取表</a>
@@ -437,6 +437,6 @@
 </script>
 <script>trackView('全店TOP', '');
   // 買取表ボタンのクリック数
-  document.querySelectorAll('.go, .pl-g a').forEach(a => a.addEventListener('click', () => trackEvent('select_store', { link: a.getAttribute('href') })));</script>
+  document.querySelectorAll('.go, .bl-g a').forEach(a => a.addEventListener('click', () => trackEvent('select_store', { link: a.getAttribute('href') })));</script>
 </body>
 </html>

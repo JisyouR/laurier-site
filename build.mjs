@@ -1300,6 +1300,7 @@ const CHROME_CSS = `<style id="g-chrome">
 body{padding-bottom:calc(59px + env(safe-area-inset-bottom))}
 .kt-bar{bottom:calc(59px + env(safe-area-inset-bottom)) !important;padding-bottom:10px !important}
 .g-pc{display:none}
+.g-head{position:static}
 @media (min-width:900px){
 .g-tab{display:none}body{padding-bottom:0}
 .kt-bar{bottom:0 !important;padding-bottom:calc(10px + env(safe-area-inset-bottom)) !important}
