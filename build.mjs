@@ -877,7 +877,7 @@ async function getNotice() {
 function buildMedia(s, souba, sitemap) {
   if (!s) return;
   const url = '/media/', wd = '日月火水木金土';
-  const crumbs = [['TOP', '/'], ['メディア', url]];
+  const crumbs = [['TOP', '/'], ['速報', url]];
   const artUrl = id => '/souba/' + id.replace(/^(\w+)-/, '$1/') + '/';
   const arts = ((souba && souba.articles) || []).filter(a => a.id && a.published).sort((a, b) => a.published < b.published ? 1 : -1);
   const tops = []; for (const a of arts) { const k = a.id.replace(/-.*/, ''); if (!tops.some(t => t.id.replace(/-.*/, '') === k)) tops.push(a); }   // ユニアリ・ポケカそれぞれの最新
@@ -915,15 +915,15 @@ var tabs=document.getElementById('mdTabs');tabs.addEventListener('click',functio
 q('[data-k]').forEach(function(a){if(a.parentNode!==tabs)a.style.display=!k||a.getAttribute('data-k')===k?'':'none'});
 q('.md-day').forEach(function(h){var n=h.nextElementSibling,v=false;while(n&&!n.classList.contains('md-day')&&n.classList.contains('md-it')){if(n.style.display!=='none')v=true;n=n.nextElementSibling}h.style.display=v?'':'none'});
 var c=q('.md-it,.md-tops').some(function(a){return a.style.display!=='none'});document.getElementById('mdNone').hidden=c});})();`;
-  const body = CSS + `<div class="md"><h1>メディア</h1><p class="md-lead">トレカの相場まとめと、抽選・予約の新着情報をまとめてチェックできます（${mdj(TODAY)}更新）。</p>
+  const body = CSS + `<div class="md"><h1>速報</h1><p class="md-lead">トレカの相場まとめと、抽選・予約の新着情報をまとめてチェックできます（${mdj(TODAY)}更新）。</p>
 <div class="md-tabs" id="mdTabs" role="tablist"><button role="tab" aria-selected="true" class="on" data-k="">すべて</button><button role="tab" aria-selected="false" data-k="souba">相場まとめ</button><button role="tab" aria-selected="false" data-k="lot">抽選</button></div>
 ${tops.length ? `<div class="md-tops${tops.length > 1 ? ' two' : ''}" data-k="souba">${tops.map(a => `<a class="md-top" href="${artUrl(a.id)}"><img src="/img/ogp-souba.jpg" alt="" width="1200" height="630" loading="lazy"><div><i class="md-c souba">相場</i><span>${jdate(a.published)} 公開</span><b>${esc(a.title)}</b><small>1週間の値上がり・値下がりランキングと、タイトル別の動きをまとめました。</small></div></a>`).join('')}</div>` : ''}
 ${feed}
 <p class="md-none" id="mdNone"${tops.length || feed ? ' hidden' : ''}>まだ記事がありません。</p>
 <div class="md-more"><a href="/souba/">相場まとめの一覧 ›</a><a href="/chusen/">抽選・予約の一覧 ›</a></div></div>`;
-  const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'ローリエ本舗 メディア', url: ORIGIN + url, publisher: { '@type': 'Organization', name: 'ローリエ本舗' } }];
+  const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'ローリエ本舗 速報', url: ORIGIN + url, publisher: { '@type': 'Organization', name: 'ローリエ本舗' } }];
   write(path.join(OUT, url, 'index.html'), rankShell(s, writeSharedCss(s), {
-    title: `トレカの相場まとめ・抽選情報【${mdj(TODAY)}更新】｜メディア｜ローリエ本舗`, desc: 'ポケカ・ユニオンアリーナの買取相場まとめと、トレカの抽選・予約の新着情報をまとめてお届けします。', url, ld, crumbs, body, script: JS }));
+    title: `トレカの相場まとめ・抽選情報【${mdj(TODAY)}更新】｜速報｜ローリエ本舗`, desc: 'ポケカ・ユニオンアリーナの買取相場まとめと、トレカの抽選・予約の新着情報をまとめてお届けします。', url, ld, crumbs, body, script: JS }));
   if (sitemap) sitemap.push([url, TODAY, 'daily', '0.7']);
 }
 
@@ -1680,6 +1680,7 @@ var f=document.getElementById('ltF');if(f)f.addEventListener('click',function(ev
   // 一覧
   // 絞り込みボタン：ページに出ている抽選のジャンルをすべて出す（受付中・開始前があるジャンルを先に、受付終了だけのジャンルはそのあと）
   const genres = [...new Set(open.concat(upcoming, closed).map(x => x.genre).filter(Boolean))];
+  { const first = ['pokemon', 'unionarena'], rank = g => { const i = first.indexOf(g); return i < 0 ? first.length : i; }; genres.sort((x, y) => rank(x) - rank(y)); }   // ポケカ → ユニアリ → そのほか（そのほかは今までの順）
   out('/chusen/', `トレカの抽選・予約情報まとめ【${mdj(TODAY)}更新】｜ポケカ・ワンピース・ユニアリ｜ローリエ本舗`,
     'ポケモンカード・ワンピースカード・ユニオンアリーナなどの抽選販売・予約情報を、締切が近い順にまとめています。', TOP,
     `<h1>トレカの抽選・予約情報まとめ</h1>
