@@ -497,6 +497,7 @@ const CARD_CSS_BASE = `
 .cp-btns a.sub { background: #fff; color: #1e293b; border: 1px solid #cbd5e1; }
 /* ===== カード個別ページ：新しい見た目（紫ベース） ===== */
 .cp { color: #1e1b2e; }
+main.cp:not(.rk) { padding-top: 18px; }   /* パンくずとカード画像の間を、カード画像と価格の間と同じにする */
 .cp-tbl a, .cp-same-h a { color: #5b3db3; }
 .cp-cat a { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #ede9fe; color: #5b3db3; font-weight: bold; font-size: 11.5px; }
 .cp h1 { font-size: 20px; font-weight: 900; } .cp h1 span { font-size: 12px; font-weight: bold; color: #6b6780; white-space: nowrap; }
