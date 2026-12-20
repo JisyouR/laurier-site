@@ -45,7 +45,7 @@ fetch(${JSON.stringify(base + 'login')},{method:'POST',credentials:'same-origin'
 .then(function(r){if(r.ok)location.reload();else{b.disabled=false;m.textContent='IDかパスワードが違います'}}).catch(function(){b.disabled=false;m.textContent='通信できませんでした'})});
 document.getElementById('u').focus();</script></body></html>`;
 
-export async function handleAdminPage(req, { db, admins, user, pass, html, base }) {
+export async function handleAdminPage(req, { db, admins, user, pass, html, base, hook }) {
   if (!user || !pass) return notFound();          // 設定がないときは管理画面ごと「ない」ことにする
   const p = new URL(req.url).pathname;
 
@@ -62,6 +62,14 @@ export async function handleAdminPage(req, { db, admins, user, pass, html, base 
   if (p === base + 'api/stats') {
     if (!ok) return new Response('{"error":"auth"}', { status: 401, headers: headers({ 'content-type': 'application/json' }) });
     return handleAdmin(new Request(new URL('/api/admin/stats', req.url), { headers: req.headers }), { db, admins });
+  }
+  // 記事（メディア）の読み書き。管理画面のパスワードを通ったうえで、さらに管理者のメールでログインしている人だけ
+  if (p === base + 'api/articles' || p === base + 'api/articles/delete') {
+    if (!ok) return new Response('{"error":"auth"}', { status: 401, headers: headers({ 'content-type': 'application/json' }) });
+    const to = new URL('/api/admin/' + p.slice((base + 'api/').length) + new URL(req.url).search, req.url);
+    const init = { method: req.method, headers: req.headers };
+    if (req.method === 'POST') init.body = await req.text();
+    return handleAdmin(new Request(to, init), { db, admins, hook });
   }
   if (p === base || p === base.slice(0, -1)) {
     return new Response(ok ? html : LOGIN_HTML(base), { headers: headers({ 'content-type': 'text/html; charset=utf-8' }) });

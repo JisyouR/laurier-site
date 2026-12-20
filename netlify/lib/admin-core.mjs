@@ -1,17 +1,20 @@
 // 管理画面のデータ（会員数など）。見られるのは環境変数 ADMIN_EMAILS に書いたメールアドレスでログインしている人だけ
 // それ以外の人には「ない」と答える（管理画面があること自体を知られないように）
 import { memberOf } from './auth-core.mjs';
+import { handleMediaAdmin } from './media-core.mjs';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 const notFound = () => json({ error: 'not found' }, 404);
 
-export async function handleAdmin(req, { db, admins }) {
+export async function handleAdmin(req, { db, admins, hook }) {
   const route = new URL(req.url).pathname.replace(/^\/api\/admin\/?/, '').replace(/\/$/, '');
   const list = String(admins || '').split(/[,\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
   if (!list.length) return notFound();
   const m = await memberOf(db, req);
   if (!m || !list.includes(String(m.email).toLowerCase())) return notFound();
+
+  if (route === 'articles' || route === 'articles/delete') return handleMediaAdmin(req, { db, me: m.email, hook, route });
 
   if (route === 'stats' && req.method === 'GET') {
     const JST = 'Asia/Tokyo';
