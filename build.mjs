@@ -804,8 +804,8 @@ function buildHome(shops, souba, notice) {
   };
   if ((lat.ua && lat.ua.up && lat.ua.up.length) || (lat.pokeca && lat.pokeca.up && lat.pokeca.up.length)) {
     out += `<section class="hs" aria-labelledby="hs-up"><div class="hs-h"><h2 id="hs-up">今週の値上がりカード</h2><a href="/souba/">相場まとめ ›</a></div>` +
-      `<div class="hs-tabs" role="group" aria-label="種類"><button type="button" data-tab="hsUpUa" aria-pressed="true">ユニオンアリーナ</button><button type="button" data-tab="hsUpPk" aria-pressed="false">ポケカ</button></div>` +
-      upRow('ua', nigoUa, 'hsUpUa', false) + upRow('pokeca', honPk, 'hsUpPk', true) + `</section>`;
+      `<div class="hs-tabs" role="group" aria-label="種類"><button type="button" data-tab="hsUpPk" aria-pressed="true">ポケカ</button><button type="button" data-tab="hsUpUa" aria-pressed="false">ユニオンアリーナ</button></div>` +
+      upRow('pokeca', honPk, 'hsUpPk', false) + upRow('ua', nigoUa, 'hsUpUa', true) + `</section>`;
   }
 
   // 2) 高額買取ランキング：ユニオンアリーナ（2号店）／ポケカ（本店）
@@ -822,8 +822,8 @@ function buildHome(shops, souba, notice) {
   };
   if (nigoUa || honPk) {
     out += `<section class="hs" aria-labelledby="hs-rank"><div class="hs-h"><h2 id="hs-rank">高額買取ランキング</h2><span class="hs-date">${jdate(TODAY)} 更新</span></div>` +
-      `<div class="hs-tabs" role="group" aria-label="種類"><button type="button" data-tab="hsRankUa" aria-pressed="true">ユニオンアリーナ</button><button type="button" data-tab="hsRankPk" aria-pressed="false">ポケカ</button></div>` +
-      rank(nigoUa, 'hsRankUa', false) + rank(honPk, 'hsRankPk', true) + `</section>`;
+      `<div class="hs-tabs" role="group" aria-label="種類"><button type="button" data-tab="hsRankPk" aria-pressed="true">ポケカ</button><button type="button" data-tab="hsRankUa" aria-pressed="false">ユニオンアリーナ</button></div>` +
+      rank(honPk, 'hsRankPk', false) + rank(nigoUa, 'hsRankUa', true) + `</section>`;
   }
 
   // 3) 人気の作品から探す（店舗タブ。カードの種類が多い順）

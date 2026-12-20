@@ -236,6 +236,10 @@
   .hs-rank .no, .hs-rank li:nth-child(3) .no { background: #f1eff7; color: #3d3a52; }
   .hs-rank li:nth-child(1) .no { background: #6b7280; color: #fff; } .hs-rank li:nth-child(2) .no { background: #a35f2b; color: #fff; }
   .hs-more { background: #fff; border: 1px solid #d9d4e8; color: var(--ink); min-height: 48px; }
+  /* 切り替えタブ：薄紫の丸い枠の中で、選んだ方が白いつまみになる */
+  .hs-tabs { gap: 4px; padding: 4px; border-radius: 999px; background: #e9e5f4; }
+  .hs-tabs button, .hs-tabs.st button:first-child, .hs-tabs.st button:last-child { min-height: 38px; border: 0; border-radius: 999px; background: transparent; color: #5a5670; font-weight: 700; }
+  .hs-tabs button[aria-pressed="true"], .hs-tabs.st button:first-child[aria-pressed="true"], .hs-tabs.st button:last-child[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 900; box-shadow: 0 2px 6px rgba(30,27,46,.12); }
   @media (min-width: 900px) {
     .hs { margin-top: 44px; } .hs-h h2 { font-size: 24px; } .hs-h a { font-size: 14px; }
     .hs-tabs { max-width: 420px; margin-top: 14px; }
