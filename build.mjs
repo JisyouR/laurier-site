@@ -880,8 +880,9 @@ function buildMedia(s, souba, sitemap) {
   const crumbs = [['TOP', '/'], ['メディア', url]];
   const artUrl = id => '/souba/' + id.replace(/^(\w+)-/, '$1/') + '/';
   const arts = ((souba && souba.articles) || []).filter(a => a.id && a.published).sort((a, b) => a.published < b.published ? 1 : -1);
-  const top = arts[0];
-  const items = LOT_FEED.concat(arts.slice(1, 13).map(a => ({ t: new Date(a.published + 'T00:00:00+09:00').getTime(), html:
+  const tops = []; for (const a of arts) { const k = a.id.replace(/-.*/, ''); if (!tops.some(t => t.id.replace(/-.*/, '') === k)) tops.push(a); }   // ユニアリ・ポケカそれぞれの最新
+  tops.splice(2);
+  const items = LOT_FEED.concat(arts.filter(a => !tops.includes(a)).slice(0, 12).map(a => ({ t: new Date(a.published + 'T00:00:00+09:00').getTime(), html:
     `<a class="md-it" data-k="souba" href="${artUrl(a.id)}"><span class="md-th ph" aria-hidden="true">相場</span><span class="md-b"><span class="md-tg"><i class="md-c souba">相場</i></span><b>${esc(a.title)}</b><small>1週間の値上がり・値下がりのまとめ</small></span></a>` })))
     .sort((a, b) => b.t - a.t);
   const dayOf = t => { const j = new Date(t + 9 * 3600e3); return `${j.getUTCMonth() + 1}/${j.getUTCDate()}（${wd[j.getUTCDay()]}）`; };
@@ -890,7 +891,9 @@ function buildMedia(s, souba, sitemap) {
   const CSS = `<style>
 .md{max-width:720px;margin:0 auto}.md h1{font-size:22px;margin:4px 0 4px;color:#1e1b2e}.md-lead{font-size:12.5px;color:#6b6780;margin:0 0 14px;line-height:1.7}
 .md-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:#e9e5f4;margin-bottom:14px}.md-tabs button{height:40px;border:0;border-radius:9px;background:transparent;color:#6b6780;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer}.md-tabs button.on{background:#fff;color:#1e1b2e;box-shadow:0 1px 3px rgba(30,27,46,.12)}
-.md-top{display:block;border-radius:16px;background:#fff;overflow:hidden;text-decoration:none;color:#1e1b2e;box-shadow:0 6px 20px rgba(91,61,179,.10);margin-bottom:6px}.md-top img{width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;display:block}.md-top div{padding:12px 14px 14px}.md-top b{display:block;font-size:16px;line-height:1.45;margin:6px 0 4px}.md-top small{font-size:12px;color:#3d3a52}.md-top span{font-size:11px;color:#6b6780;margin-left:6px}
+.md-tops{display:grid;gap:10px;margin-bottom:6px}.md-tops.two{grid-template-columns:1fr 1fr}.md-tops.two .md-top div{padding:10px 10px 12px}.md-tops.two .md-top b{font-size:13.5px}.md-tops.two .md-top span{display:block;margin:4px 0 0}.md-tops.two .md-top small{display:none}
+@media(min-width:700px){.md-tops.two .md-top b{font-size:16px}.md-tops.two .md-top small{display:block}.md-tops.two .md-top span{display:inline;margin-left:6px}}
+.md-top{display:block;border-radius:16px;background:#fff;overflow:hidden;text-decoration:none;color:#1e1b2e;box-shadow:0 6px 20px rgba(91,61,179,.10)}.md-top img{width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;display:block}.md-top div{padding:12px 14px 14px}.md-top b{display:block;font-size:16px;line-height:1.45;margin:6px 0 4px}.md-top small{font-size:12px;color:#3d3a52}.md-top span{font-size:11px;color:#6b6780;margin-left:6px}
 .md-day{font-size:12px;font-weight:800;color:#6b6780;margin:16px 2px 8px}
 .md-it{display:flex;gap:12px;padding:12px;border-radius:14px;background:#fff;border:1px solid #e7e3f1;color:#1e1b2e;text-decoration:none;margin-bottom:8px}.md-it.is-end{opacity:.6}
 .md-th{flex:none;width:64px;height:64px;border-radius:10px;background:#f6f3fc;border:1px solid #e7e3f1;overflow:hidden;display:flex;align-items:center;justify-content:center}.md-th img{width:100%;height:100%;object-fit:contain;display:block}.md-th.ph{font-size:10px;line-height:1.3;text-align:center;padding:2px;box-sizing:border-box;font-weight:800;color:#6d4aa6;background:linear-gradient(135deg,#ede9fe,#e8eefb)}
@@ -911,12 +914,12 @@ var tabs=document.getElementById('mdTabs');tabs.addEventListener('click',functio
 [].forEach.call(tabs.children,function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});
 q('[data-k]').forEach(function(a){if(a.parentNode!==tabs)a.style.display=!k||a.getAttribute('data-k')===k?'':'none'});
 q('.md-day').forEach(function(h){var n=h.nextElementSibling,v=false;while(n&&!n.classList.contains('md-day')&&n.classList.contains('md-it')){if(n.style.display!=='none')v=true;n=n.nextElementSibling}h.style.display=v?'':'none'});
-var c=q('.md-it,.md-top').some(function(a){return a.style.display!=='none'});document.getElementById('mdNone').hidden=c});})();`;
+var c=q('.md-it,.md-tops').some(function(a){return a.style.display!=='none'});document.getElementById('mdNone').hidden=c});})();`;
   const body = CSS + `<div class="md"><h1>メディア</h1><p class="md-lead">トレカの相場まとめと、抽選・予約の新着情報をまとめてチェックできます（${mdj(TODAY)}更新）。</p>
 <div class="md-tabs" id="mdTabs" role="tablist"><button role="tab" aria-selected="true" class="on" data-k="">すべて</button><button role="tab" aria-selected="false" data-k="souba">相場まとめ</button><button role="tab" aria-selected="false" data-k="lot">抽選</button></div>
-${top ? `<a class="md-top" data-k="souba" href="${artUrl(top.id)}"><img src="/img/ogp-souba.jpg" alt="" width="1200" height="630" loading="lazy"><div><i class="md-c souba">相場</i><span>${jdate(top.published)} 公開</span><b>${esc(top.title)}</b><small>1週間の値上がり・値下がりランキングと、タイトル別の動きをまとめました。</small></div></a>` : ''}
+${tops.length ? `<div class="md-tops${tops.length > 1 ? ' two' : ''}" data-k="souba">${tops.map(a => `<a class="md-top" href="${artUrl(a.id)}"><img src="/img/ogp-souba.jpg" alt="" width="1200" height="630" loading="lazy"><div><i class="md-c souba">相場</i><span>${jdate(a.published)} 公開</span><b>${esc(a.title)}</b><small>1週間の値上がり・値下がりランキングと、タイトル別の動きをまとめました。</small></div></a>`).join('')}</div>` : ''}
 ${feed}
-<p class="md-none" id="mdNone"${top || feed ? ' hidden' : ''}>まだ記事がありません。</p>
+<p class="md-none" id="mdNone"${tops.length || feed ? ' hidden' : ''}>まだ記事がありません。</p>
 <div class="md-more"><a href="/souba/">相場まとめの一覧 ›</a><a href="/chusen/">抽選・予約の一覧 ›</a></div></div>`;
   const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'ローリエ本舗 メディア', url: ORIGIN + url, publisher: { '@type': 'Organization', name: 'ローリエ本舗' } }];
   write(path.join(OUT, url, 'index.html'), rankShell(s, writeSharedCss(s), {
