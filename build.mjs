@@ -798,7 +798,7 @@ function buildHome(shops, souba, notice) {
       if (!s) return '';
       const c = s.byMRN.get([x.m, x.r, x.n].map(v => String(v ?? '').trim()).join('|'));
       return `<a class="hs-up" href="${c ? cardUrl(s, c) : s.base}"><span class="im">${x.img ? `<img src="${esc(small(x.img, 280))}" alt="${esc(x.n)}" loading="lazy" decoding="async">` : ''}<span class="d">▲ +${yen(x.d)}</span></span>` +
-        `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span>${shopTag(s)}</span></a>`;
+        `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span></span></a>`;
     }).join('');
     return `<div class="hs-row" id="${id}"${hidden ? ' hidden' : ''}>${items || '<p class="hs-note">今週は値上がりしたカードがありませんでした。</p>'}</div>`;
   };
@@ -816,9 +816,9 @@ function buildHome(shops, souba, notice) {
     const [c1, ...rest] = list;
     const more = s && s.rank && s.rank.size ? `<a class="hs-more" href="${s.base}rank/">作品別の当たりランキングを見る ›</a>` : s && s.psa ? `<a class="hs-more" href="${s.base}psa10/">PSA10 高額買取ランキングを見る ›</a>` : '';
     return `<div id="${id}" class="hs-rk"${hidden ? ' hidden' : ''}>` +
-      (c1 ? `<a class="hs-r1" href="${cardUrl(s, c1)}">${img(c1, 280)}<span class="tx"><span class="no">1位</span><span class="n">${nameR(c1)}</span>${meta(c1)}<b>${esc(fmtPrice(c1.price))}</b>${shopTag(s)}</span></a>` : '') +
+      (c1 ? `<a class="hs-r1" href="${cardUrl(s, c1)}">${img(c1, 280)}<span class="tx"><span class="no">1位</span><span class="n">${nameR(c1)}</span>${meta(c1)}<b>${esc(fmtPrice(c1.price))}</b></span></a>` : '') +
       (rest.length ? `<div class="hs-box"><ol class="hs-rank" start="2">${rest.map((c, i) => `<li><span class="no">${i + 2}</span>${img(c, 120)}` +
-        `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span>${meta(c)}${shopTag(s)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol></div>` : '') + more + `</div>`;
+        `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span>${meta(c)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol></div>` : '') + more + `</div>`;
   };
   if (nigoUa || honPk) {
     out += `<section class="hs" aria-labelledby="hs-rank"><div class="hs-h"><h2 id="hs-rank">高額買取ランキング</h2><span class="hs-date">${jdate(TODAY)} 更新</span></div>` +

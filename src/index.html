@@ -90,6 +90,26 @@
   .info dd { overflow-wrap: anywhere; }
   .info a { color: #2563eb; text-decoration: underline; }
 
+  .pop { margin: 26px 16px 0; }
+  .pop h2 { font-size: 17px; }
+  .rep h2 { display: flex; justify-content: space-between; align-items: baseline; }
+  .rep h2 a { font-size: 12px; color: #6d4aa6; text-decoration: none; }
+  .rep #repList { margin-top: 10px; background: #fff; border-radius: 16px; padding: 4px 14px; box-shadow: 0 2px 8px rgba(30,27,46,.06); }
+  .rep .ra { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f0f6; color: #1e1b2e; text-decoration: none; }
+  .rep .ra:last-child { border: 0; }
+  .rep a.ra { padding: 10px 0; border: 0; border-bottom: 1px solid #f1f0f6; border-radius: 0; background: none; font-size: inherit; font-weight: inherit; }
+  .rep a.ra:last-child { border-bottom: 0; }
+  .rep h2 a { padding: 0; border: 0; background: none; }
+  .rep .tn { flex: none; width: 78px; height: 54px; border-radius: 9px; background: linear-gradient(135deg, #1e1b2e, #3b2a6b); display: flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
+  .rep .tn img { width: 22px; height: 31px; object-fit: cover; border-radius: 3px; background: #2d2850; }
+  .rep .ra b { display: block; font-size: 13px; line-height: 1.4; margin-top: 2px; }
+  .rep .pl { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #ede9fe; color: #6d28d9; }
+  .pop h3 { margin: 14px 0 8px; font-size: 13px; color: var(--sub); }
+  .pop ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  .pop a { display: inline-block; padding: 7px 12px; border-radius: 999px; background: #fff; border: 1px solid #e2ddef; color: #1e1b2e; font-size: 13px; font-weight: 700; text-decoration: none; }
+  .pop h2 { font-size: 19px; }
+  @media (min-width: 900px) { .pop { margin-top: 44px; } .pop h2 { font-size: 24px; } }
+
   /* 買取表を見る（ページの最後） */
   .pl { margin: 28px 16px 0; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 6px 20px rgba(91, 61, 179, .10); }
   .pl h2 { font-size: 17px; }
@@ -312,6 +332,11 @@
 <!-- ===== 値上がりカード・高額買取ランキング・人気の作品（build.mjs が毎日書き込む） ===== -->
 <div id="homeSeo"></div>
 
+<section class="pop rep" id="rep" hidden>
+  <h2>今週の相場まとめ<a href="/souba/">すべて見る ›</a></h2>
+  <div id="repList"></div>
+</section>
+
 <section class="pl" aria-labelledby="h-pl">
   <h2 id="h-pl">買取表を見る</h2>
   <div class="pl-g">
@@ -371,6 +396,23 @@
       box.hidden = !open;
     });
   });
+</script>
+<script>
+  // 今週の相場まとめ（最新の週の記事）
+  (function () {
+    const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const API = 'https://script.google.com/macros/s/AKfycby5e01irfVWEtINsel9rNuPRgflrt7hDsvUJzYQ5eGfjCqyEw182a3sxJFK6WiOc5bN/exec';
+    const full = u => { u = String(u || ''); return u[0] === '~' ? 'https://www.unionarena-tcg.com/jp/images/cardlist/card/' + u.slice(1) : u[0] === '@' ? 'https://lh3.googleusercontent.com/d/' + u.slice(1) + '=w80-rw' : u; };
+    fetch(API + '?api=souba', { cache: 'no-store' }).then(r => r.json()).then(j => {
+      const arts = (j.articles || []);
+      if (!arts.length) return;
+      const latest = arts.filter(a => a.end === arts[0].end);
+      document.getElementById('repList').innerHTML = latest.map(a => `<a class="ra" href="/souba/${a.id.replace(/^(\w+)-/, '$1/')}/">
+        <span class="tn">${a.thumbs.slice(0, 2).map(u => u ? `<img src="${esc(full(u))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '').join('')}</span>
+        <span><span class="pl">NEW</span><b>${esc(a.title)}</b></span></a>`).join('');
+      document.getElementById('rep').hidden = false;
+    }).catch(() => {});
+  })();
 </script>
 <script>
   // 高額買取ランキング・人気の作品のタブ切り替え
