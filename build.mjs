@@ -1368,6 +1368,8 @@ function addChrome() {
       const cur = x => x === k ? ' aria-current="page"' : '';
       const tab = `<nav class="g-tab" aria-label="メインメニュー">${TABS.map(([x, l, href]) => `<a href="${href}"${cur(x)}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[x]}</svg>${l}</a>`).join('')}</nav>`;
       const pc = `<nav class="g-pc" aria-label="メニュー">${PC_NAV.map(([x, l, href]) => `<a href="${href}"${cur(x)}>${l}</a>`).join('')}</nav>`;
+      // 左上のロゴ：2号店（/akiba2/）のページ以外は、文字ではなくロゴの画像にする
+      if (!/^\/akiba2\//.test(u)) h = h.replace(/(<a class="g-brand"[^>]*>)<span class="g-word">ローリエ本舗<\/span>(<\/a>)/, `$1<img src="/img/logo-honten.png" alt="ローリエ本舗 AKIHABARA" width="296" height="100" style="height:100%;width:auto;max-width:min(220px,40vw);object-fit:contain;object-position:left center" onerror="this.outerHTML='<span class=\\'g-word\\'>ローリエ本舗</span>'">$2`);
       h = h.replace(/(<header class="g-head">[\s\S]*?)(<div class="g-nav">)/, (m, a, b) => a + pc + b)
         .replace(/(<div class="ad">[^<]*<br>13:00〜20:00)(<\/div>)/g, '$1（水曜定休）$2')
         .replace(/(<small class="g-copy">)/, '$1<a href="/chusen/" style="color:inherit;text-decoration:underline">抽選・予約情報</a>　<a href="/media/" style="color:inherit;text-decoration:underline">メディア</a>　')
