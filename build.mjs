@@ -495,14 +495,64 @@ const CARD_CSS_BASE = `
 .cp-btns { display: grid; gap: 8px; margin-top: 16px; }
 .cp-btns a { display: block; text-align: center; padding: 11px; border-radius: 10px; font-size: 14px; font-weight: bold; text-decoration: none; background: #1e293b; color: #fff; }
 .cp-btns a.sub { background: #fff; color: #1e293b; border: 1px solid #cbd5e1; }
+/* ===== カード個別ページ：新しい見た目（紫ベース） ===== */
+.cp { color: #1e1b2e; }
+.cp-tbl a, .cp-same-h a { color: #5b3db3; }
+.cp-cat a { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #ede9fe; color: #5b3db3; font-weight: bold; font-size: 11.5px; }
+.cp h1 { font-size: 20px; font-weight: 900; } .cp h1 span { font-size: 12px; font-weight: bold; color: #6b6780; white-space: nowrap; }
+.cp-model { color: #6b6780; }
+.cp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .cp-tags span { padding: 2px 8px; border-radius: 6px; background: #f1eff7; font-size: 11px; font-weight: bold; }
+.cp-img { border: 0; border-radius: 8px; box-shadow: 0 10px 24px rgba(30, 27, 46, .26); }
+.cp-band { position: relative; margin-top: 14px; border-radius: 18px; background: linear-gradient(135deg, #5b3db3, #8b6fe0); color: #fff; padding: 14px 18px 16px; box-shadow: 0 8px 22px rgba(91, 61, 179, .28); }
+.cp-band .cp-price { margin: 0; padding: 0; border: 0; background: none; display: block; }
+.cp-band .cp-price span { font-size: 12px; font-weight: bold; color: #fff; }
+.cp-band .cp-price b { display: block; font-size: 38px; font-weight: 900; line-height: 1.2; margin-top: 2px; color: #fff; font-variant-numeric: tabular-nums; }
+.cp-band .cp-upd { position: absolute; top: 14px; right: 18px; margin: 0; font-size: 12px; font-weight: bold; color: #fff; }
+.cp-band .cp-mv { margin-top: 8px; padding: 3px 10px; background: #fff; font-size: 12px; }
+.cp-band .cp-mv.up { color: #dc2626; } .cp-band .cp-mv.down { color: #1f5aa8; }
+.cp-fav { margin: 12px 0 0 !important; }
+.cp-sts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.cp-st { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 4px 0 8px; border-radius: 12px; background: #fff; border: 1px solid #e7e3f1; min-width: 0; }
+.cp-st i { flex: none; font-style: normal; padding: 2px 9px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 900; } .cp-st i.h { background: #6d4aa6; } .cp-st i.n { background: #1f5aa8; }
+.cp-st span { flex: 1; min-width: 0; font-size: 12px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cp-st span.on { color: #17694a; } .cp-st span.off { color: #6b6780; }
+.cp-st a { flex: none; width: 36px; height: 36px; border-radius: 8px; background: #f1eff7; display: flex; align-items: center; justify-content: center; }
+.cp-st a svg { width: 17px; height: 17px; fill: none; stroke: #3d3a52; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-chart-top, .cp-sec { border-color: #e7e3f1; border-radius: 16px; padding: 14px 16px; }
+.cp-chart-top h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 16px; margin: 0 0 10px; }
+.cp-chart-top h2 small { font-size: 11.5px; font-weight: normal; color: #6b6780; }
+.cp-pd { display: flex; gap: 6px; margin-bottom: 8px; } .cp-pd button { flex: 1; height: 34px; border: 0; border-radius: 8px; background: #f1eff7; color: #3d3a52; font-size: 12px; font-weight: bold; font-family: inherit; cursor: pointer; }
+.cp-pd button[aria-pressed="true"] { background: #6d4aa6; color: #fff; }
+.cp-chart p { color: #3d3a52; }
+.cp-tc { display: block; margin-top: 14px; border-radius: 14px; background: #fff; border: 1px solid #e7e3f1; overflow: hidden; color: #1e1b2e; text-decoration: none; box-shadow: 0 6px 20px rgba(91, 61, 179, .10); position: relative; }
+.cp-tc img { display: block; width: 100%; aspect-ratio: 2.8 / 1; object-fit: cover; background: #e4e0ee; }
+.cp-tc .tx { display: block; padding: 12px 60px 12px 14px; } .cp-tc b { display: block; font-size: 15px; font-weight: 900; line-height: 1.4; } .cp-tc small { display: block; font-size: 11px; color: #6b6780; margin-top: 2px; }
+.cp-tc .ar { position: absolute; right: 14px; bottom: 14px; width: 36px; height: 36px; border-radius: 999px; background: linear-gradient(135deg, #5b3db3, #8b6fe0); color: #fff; font-size: 22px; font-weight: bold; display: flex; align-items: center; justify-content: center; line-height: 1; padding-bottom: 3px; box-sizing: border-box; }
+.cp-strip a { border-color: #e7e3f1; border-radius: 12px; color: #1e1b2e; }
+.cp-strip a.all, .cp-btns a:not(.sub) { background: linear-gradient(135deg, #5b3db3, #8b6fe0); border-color: transparent; } .cp-strip a.all span { color: rgba(255, 255, 255, .85); }
+.cp-lk { margin-top: 6px; border-radius: 14px; background: #fff; border: 1px solid #e7e3f1; overflow: hidden; }
+.cp-lk a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; color: #1e1b2e; text-decoration: none; font-size: 13px; font-weight: bold; line-height: 1.45; }
+.cp-lk a + a { border-top: 1px solid #f1eff7; } .cp-lk span { flex: 1; min-width: 0; } .cp-lk i { font-style: normal; color: #9a96ab; font-size: 18px; }
+.cp-btns a { border-radius: 12px; } .cp-btns a.sub { color: #1e1b2e; border-color: #d9d4e8; }
+.cp-tbl th { color: #6b6780; } .cp-tbl th, .cp-tbl td { border-top-color: #f1eff7; } .cp-note ul { color: #3d3a52; }
+@media (max-width: 560px) {
+  .cp-top { grid-template-columns: 120px minmax(0, 1fr); column-gap: 14px; align-items: center; }
+  .cp-info { align-self: center; }
+  .cp h1 { font-size: 19px; }
+  .cp-band .cp-price { display: block; margin: 0; } .cp-band .cp-price b { font-size: 36px; }
+}
 `;
 
 // （CARD_CSS は RANK_CSS を足したもの。下で定義）
 // 推移グラフ（SVG）。h = [[日付の番号, 価格]...]、days = 日付の一覧
-function historySvg(h, days, now) {
-  const pts = h.map(([di, p]) => [new Date(days[di] + 'T00:00:00+09:00').getTime(), p]);
+function historySvg(h, days, now, lastDays) {
+  let pts = h.map(([di, p]) => [new Date(days[di] + 'T00:00:00+09:00').getTime(), p]);
   const todayMs = new Date(TODAY + 'T00:00:00+09:00').getTime();
   if (typeof now === 'number' && (!pts.length || pts[pts.length - 1][0] < todayMs)) pts.push([todayMs, now]);
+  if (lastDays) {   // 直近 lastDays 日だけ。始まりの日の価格は、それより前の最後の記録を引き継ぐ
+    const from = todayMs - lastDays * 864e5, before = pts.filter(p => p[0] <= from).pop();
+    if (!before) return '';   // 記録がその期間より短い（「すべて」と同じになる）ので出さない
+    pts = [[from, before[1]]].concat(pts.filter(p => p[0] > from));
+  }
   if (pts.length < 2) return '';
   const W = 360, H = 170, L = 62, R = 10, T = 12, B = 24;
   const x0 = pts[0][0], x1 = pts[pts.length - 1][0] || x0 + 1, vals = pts.map(p => p[1]);
@@ -517,6 +567,7 @@ function historySvg(h, days, now) {
     `<line x1="${L}" y1="${Y(mn).toFixed(1)}" x2="${W - R}" y2="${Y(mn).toFixed(1)}" stroke="#e5e7eb"/>` +
     `<text x="${L - 6}" y="${(Y(mx) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${yen(mx)}</text>` +
     `<text x="${L - 6}" y="${(Y(mn) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${yen(mn)}</text>` +
+    `<path d="${d} V${(H - B).toFixed(1)} H${X(x0).toFixed(1)} Z" fill="${col}" opacity=".08"/>` +
     `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>` +
     `<circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="4" fill="${col}"/>` +
     `<text x="${L}" y="${H - 6}" font-size="11" fill="#64748b">${fmtD(x0)}</text>` +
@@ -570,6 +621,7 @@ b.addEventListener('click',function(){
   if(!x[0].ok){document.getElementById('cpFavT').textContent=x[1].error||'エラーが起きました';return}on=x[1].on;show();try{sessionStorage.removeItem('favk')}catch(e){}}).catch(function(){b.disabled=false})});})();`;
 
 // ---------- カード1枚のページ ----------
+const MAP_URL = { h: 'https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97AKIHABARA%20%E5%A4%96%E7%A5%9E%E7%94%B03-16-13', n: 'https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97%20AKIHABARA2%E5%8F%B7%E5%BA%97' };   // トップページの「Googleマップ」と同じ行き先
 function cardPage(s, shops, c, updated, cssPath) {
   const { base, shop, page, tpl } = s;
   const t = c.title;
@@ -612,6 +664,24 @@ function cardPage(s, shops, c, updated, cssPath) {
   const tAl = isUa ? titleAliases(t.name) : [];
   const descA = desc + (als.length ? `（${als.join('・')}）` : '') + (tAl.length ? `作品の略称：${tAl.join('・')}。` : '');
   const chart = H && days ? historySvg(H, days, R ? undefined : c.price) : '';
+  // 期間の切り替え（7日・30日・90日・すべて）。記録がその期間より短いものは出さない
+  const spans = chart && !R ? [[7, '7日'], [30, '30日'], [90, '90日']].map(([n, l]) => [n, l, historySvg(H, days, c.price, n)]).filter(x => x[2]) : [];
+  const chartHtml = !chart ? '' : !spans.length ? chart
+    : `<div class="cp-pd" role="group" aria-label="期間">${spans.map(([n, l]) => `<button type="button" data-p="${n}" aria-pressed="false">${l}</button>`).join('')}<button type="button" data-p="all" aria-pressed="true">すべて</button></div>` +
+      `<div data-pc="all">${chart}</div>${spans.map(([n, , svg]) => `<div data-pc="${n}" hidden>${svg}</div>`).join('')}`;
+  const hv = H && H.length ? H.map(x => x[1]).concat(typeof c.price === 'number' && !R ? [c.price] : []) : [];
+  const hiLo = hv.length > 1 && Math.max(...hv) !== Math.min(...hv) ? `<small>最高 ${yen(Math.max(...hv))}／最低 ${yen(Math.min(...hv))}</small>` : '';
+  // 本店・2号店のどちらで買取中か（同じ種類の買取表どうしで、型番・レアリティ・名前が同じカードを探す）
+  const mrn = x => [x.model, x.rarity, x.name].map(v => String(v ?? '').trim()).join('|');
+  const pairDir = { 'honten/': 'akiba2/pokeca/', 'akiba2/pokeca/': 'honten/', 'honten/ua/': 'akiba2/ua/', 'akiba2/ua/': 'honten/ua/' }[s.dir];
+  const other = shops.find(o => o.dir === pairDir);
+  const onHere = !R && !c.catalog, onOther = !!(other && other.byMRN && other.byMRN.has(mrn(c)));
+  const stRow = [['本店', 'h', MAP_URL.h], ['2号店', 'n', MAP_URL.n]].map(([nm, k, map]) => {
+    const on = (s.store === nm) ? onHere : onOther;
+    return `<div class="cp-st"><i class="${k}">${nm}</i><span class="${on ? 'on' : 'off'}">${on ? '● 買取中' : '掲載なし'}</span><a href="${map}" target="_blank" rel="noopener" aria-label="${nm}への行き方（Googleマップ）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg></a></div>`;
+  }).join('');
+  const links = [rankUrl(s, t) ? [rankUrl(s, t), `${t.name}の当たりランキングを見る`] : null, ch ? [ch.url, `${ch.name}のカードをすべて見る（全${ch.cards.length}種）`] : null,
+    s.psa && isPsa ? [base + 'psa10/', 'PSA10 高額買取ランキングを見る'] : null].filter(Boolean).concat(pg.map(g => [g.url, `${g.key}のPSA10買取価格をすべて見る（全${g.cards.length}種）`]));
   // 同じタイトルの高額カード
   const sameAll = s.data.cards[t.name] || [];
   const rel = sameAll.filter(x => x !== c && x.slug !== c.slug)
@@ -631,25 +701,27 @@ ${header}
     <div class="cp-img">${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 440))}" alt="${esc(nameR)}" fetchpriority="high" onerror="if(this.src!=='${esc(c.imageUrl)}')this.src='${esc(c.imageUrl)}'">` : ''}</div>
     <div class="cp-info">
       <p class="cp-cat"><a href="${tUrl}">${esc(t.name)}</a></p>
-      <h1>${esc(nameR)} 買取価格</h1>
+      <h1>${esc(nameR)} <span>買取価格</span></h1>
       <p class="cp-model">${esc(c.model)}</p>
+      <p class="cp-tags">${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${isPsa ? '<span>PSA10</span>' : ''}<span>${esc(s.short || 'ポケカ')}</span></p>
     </div>
     <div class="cp-buy">
       ${c.catalog ? `<div class="cp-price cp-off" id="cpBox"><span id="cpLabel">現在は買取表に掲載していません</span><b id="cpPrice">店頭で査定します</b><small id="cpOffNote">お持ちの方は、店頭へお持ち込みください。買取価格をその場でお伝えします。</small></div>`
       : R ? `<div class="cp-price cp-off" id="cpBox"><span id="cpLabel">現在は買取表に掲載していません</span><b id="cpPrice">最終 ${esc(lastStr || '—')}</b><small id="cpOffNote">${jdate(c.lastDate)}時点の買取価格です。お持ちの方は店頭で査定します。</small></div>
       <p class="cp-upd" id="cpUpd">${jdate(c.lastDate)} まで掲載</p>`
-      : `<div class="cp-price" id="cpBox"><span id="cpLabel">${esc(shop)} の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
-      ${badge}
-      <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>`}
+      : `<div class="cp-band"><div class="cp-price" id="cpBox"><span id="cpLabel">ローリエ本舗の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
+      <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>${badge}</div>`}
       <button type="button" class="cp-fav" id="cpFav" data-k="${esc(cardUrl(s, c).replace(/^\/|\/$/g, ''))}" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:46px;margin:10px 0 4px;border:1.5px solid #f0b4c0;border-radius:12px;background:#fff;color:#d6336c;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer"><span id="cpFavI" aria-hidden="true">♡</span><span id="cpFavT">お気に入りに追加</span></button>
-      ${chart || !c.catalog ? `<section class="cp-chart cp-chart-top" aria-labelledby="cpChartH"><h2 id="cpChartH">買取価格の推移</h2>${chart || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>` : ''}
-      <a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表を見る<small>全${sameAll.length}種のカードを掲載</small></span><span aria-hidden="true">›</span></a>
+      <div class="cp-sts" aria-label="買取している店舗">${stRow}</div>
+      ${chart || !c.catalog ? `<section class="cp-chart cp-chart-top" aria-labelledby="cpChartH"><h2 id="cpChartH">買取価格の推移${hiLo}</h2>${chartHtml || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>` : ''}
+      <a class="cp-tc" href="${tUrl}">${t.img ? `<img src="${esc(small(t.img, 720))}" alt="${esc(t.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="tx"><b>${esc(t.name)}の買取表を見る</b><small>全${sameAll.length}種のカードを掲載</small></span><span class="ar" aria-hidden="true">›</span></a>
     </div>
   </div>
-  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>${rankUrl(s, t) ? `<a class="cp-rkl" href="${rankUrl(s, t)}">${esc(t.name)}の当たりランキングを見る ›</a>` : ''}${ch ? `<a class="cp-rkl" href="${ch.url}">${esc(ch.name)}のカードをすべて見る（全${ch.cards.length}種）›</a>` : ''}${s.psa && isPsa ? `<a class="cp-rkl" href="${base}psa10/">PSA10 高額買取ランキングを見る ›</a>` : ''}${pg.map(g => `<a class="cp-rkl" href="${g.url}">${esc(g.key)}のPSA10買取価格をすべて見る（全${g.cards.length}種）›</a>`).join('')}
+  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>
     <div class="cp-strip">${rel.map(x => `<a href="${cardUrl(s, x)}"><span class="im">${x.imageUrl ? `<img src="${esc(small(x.imageUrl, 200))}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : ''}</span>` +
       `<span class="n">${esc(x.name)}${x.rarity ? '（' + esc(x.rarity) + '）' : ''}</span><b>${esc(fmtPrice(x.price) || '要問い合わせ')}</b></a>`).join('')}` +
-      `<a class="all" href="${tUrl}"><span>${esc(t.name)}</span><b>全${sameAll.length}種を見る ›</b></a></div></section>` : ''}
+      `<a class="all" href="${tUrl}"><span>${esc(t.name)}</span><b>全${sameAll.length}種を見る ›</b></a></div>${links.length ? `<div class="cp-lk">${links.map(([u, l]) => `<a href="${u}"><span>${esc(l)}</span><i aria-hidden="true">›</i></a>`).join('')}</div>` : ''}</section>` : ''}
+  ${!rel.length && links.length ? `<div class="cp-lk" style="margin-top:18px">${links.map(([u, l]) => `<a href="${u}"><span>${esc(l)}</span><i aria-hidden="true">›</i></a>`).join('')}</div>` : ''}
   <section class="cp-sec"><h2>カード情報</h2><table class="cp-tbl">
     <tr><th>カード名</th><td>${esc(c.name)}</td></tr>
     ${als.length ? `<tr><th>別の呼び方</th><td>${als.map(esc).join('／')}</td></tr>` : ''}
@@ -689,11 +761,12 @@ ${footer}
       document.getElementById('cpPrice').textContent = txt;
       document.getElementById('cpPrice2').textContent = txt;
       var box = document.getElementById('cpBox'), note = document.getElementById('cpOffNote');
-      if (box && box.classList.contains('cp-off')) { box.classList.remove('cp-off'); document.getElementById('cpLabel').textContent = ${JSON.stringify(shop + ' の買取価格')}; if (note) note.remove(); }
+      if (box && box.classList.contains('cp-off')) { box.classList.remove('cp-off'); document.getElementById('cpLabel').textContent = 'ローリエ本舗の買取価格'; if (note) note.remove(); }
       if (raw.updated && document.getElementById('cpUpd')) document.getElementById('cpUpd').textContent = new Date(raw.updated).toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }) + ' 更新';
     }).catch(function () {});
   })();
 </script>
+<script>(function(){var g=document.querySelector('.cp-pd');if(!g)return;g.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var p=b.getAttribute('data-p');[].forEach.call(g.children,function(x){x.setAttribute('aria-pressed',x===b)});[].forEach.call(document.querySelectorAll('[data-pc]'),function(d){d.hidden=d.getAttribute('data-pc')!==p})})})();</script>
 <script src="/fav.js"></script>
 <script>${FAV_BTN_JS}</script>
 <script>try { gtag('event', 'page_view', { page_title: document.title, page_location: location.href, store: ${JSON.stringify(s.store)}, page_kind: 'カード' }); } catch (e) {}</script>
