@@ -381,6 +381,20 @@
   .lb-fav:active { transform: scale(.97); }
   .lb-more:active { transform: scale(.97); background: #e2e8f0; }
   .lb-more svg { width: 16px; height: 16px; fill: #dc2626; flex: 0 0 auto; }
+  /* カード拡大表示：暗い背景のまま。上の残りいっぱいに画像、下に型番・名前・価格・ボタン。画面からはみ出さない */
+  .lb { background: #0f1220; padding: 0; justify-content: flex-start; }
+  .lb-fig { order: 1; flex: 1 1 auto; min-height: 0; width: 100%; max-width: 560px; max-height: none; aspect-ratio: auto; box-sizing: border-box; padding: 56px 16px 6px; display: flex; align-items: center; justify-content: center; }
+  .lb.has-chart .lb-fig { max-height: none; }
+  .lb-fig img { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .55); }
+  .lb-chart { order: 2; flex: none; width: calc(100% - 32px); max-width: 528px; margin: 6px auto 0; box-sizing: border-box; }
+  .lb-info { order: 3; flex: none; width: 100%; max-width: 560px; margin: 0; box-sizing: border-box; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .lb-info .n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lb-info .p { font-size: 28px; font-weight: 900; line-height: 1.25; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .lb-info .pos { margin-top: 8px; }
+  .lb-acts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 10px 0 0; }
+  .lb-acts .lb-more { min-height: 48px; padding: 0 12px; }
+  .lb .lb-acts .lb-fav { min-height: 48px; padding: 0 16px; white-space: nowrap; }
+  .lb .prev, .lb .next { top: 36%; margin-top: 0; }
   /* 検索エンジン向けに最初から入れてある一覧（読み込み後は通常の表示に置き換わる） */
   .seo-hot { margin: 0 16px 28px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; }
   .seo-hot h2 { margin: 0 0 8px; font-size: 16px; }
