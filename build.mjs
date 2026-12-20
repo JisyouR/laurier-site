@@ -263,12 +263,12 @@ async function main() {
   }
   const nArts = await buildSouba(shops, soubaList, sitemap);
   buildHome(shops, soubaList, await getNotice());
-  buildMedia(shops.find(x => x.dir === 'akiba2/ua/'));
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildAccount(shops.find(x => x.dir === 'akiba2/ua/'));
   buildAdmin();
   await buildLottery(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
+  buildMedia(shops.find(x => x.dir === 'akiba2/ua/'), soubaList, sitemap);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
@@ -874,19 +874,54 @@ async function getNotice() {
 }
 
 // ---------- メディア（/media/）。記事ができるまでは「準備中」。検索にもサイトマップにも出さない ----------
-function buildMedia(s) {
+function buildMedia(s, souba, sitemap) {
   if (!s) return;
-  const url = '/media/';
+  const url = '/media/', wd = '日月火水木金土';
   const crumbs = [['TOP', '/'], ['メディア', url]];
-  const body = `<section class="rk-sec"><h1 style="font-size:20px;line-height:1.4">メディア</h1>
-<div class="rk-box" style="margin-top:12px;text-align:center;padding:36px 16px">
-<p style="font-size:15px;font-weight:800">ただいま準備中です</p>
-<p style="margin-top:8px;font-size:13px;line-height:1.8;color:#5b5675">相場のまとめや新弾の情報などを、こちらでお届けする予定です。<br>公開まで、もうしばらくお待ちください。</p>
-<div class="rk-chips" style="margin-top:16px;justify-content:center"><a href="/">TOPページへ ›</a><a href="/souba/">相場まとめを見る ›</a></div>
-</div></section>`;
+  const artUrl = id => '/souba/' + id.replace(/^(\w+)-/, '$1/') + '/';
+  const arts = ((souba && souba.articles) || []).filter(a => a.id && a.published).sort((a, b) => a.published < b.published ? 1 : -1);
+  const top = arts[0];
+  const items = LOT_FEED.concat(arts.slice(1, 13).map(a => ({ t: new Date(a.published + 'T00:00:00+09:00').getTime(), html:
+    `<a class="md-it" data-k="souba" href="${artUrl(a.id)}"><span class="md-th ph" aria-hidden="true">相場</span><span class="md-b"><span class="md-tg"><i class="md-c souba">相場</i></span><b>${esc(a.title)}</b><small>1週間の値上がり・値下がりのまとめ</small></span></a>` })))
+    .sort((a, b) => b.t - a.t);
+  const dayOf = t => { const j = new Date(t + 9 * 3600e3); return `${j.getUTCMonth() + 1}/${j.getUTCDate()}（${wd[j.getUTCDay()]}）`; };
+  let feed = '', last = '';
+  for (const it of items) { const d = dayOf(it.t); if (d !== last) { feed += `<h2 class="md-day">${d}</h2>`; last = d; } feed += it.html; }
+  const CSS = `<style>
+.md{max-width:720px;margin:0 auto}.md h1{font-size:22px;margin:4px 0 4px;color:#1e1b2e}.md-lead{font-size:12.5px;color:#6b6780;margin:0 0 14px;line-height:1.7}
+.md-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:#e9e5f4;margin-bottom:14px}.md-tabs button{height:40px;border:0;border-radius:9px;background:transparent;color:#6b6780;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer}.md-tabs button.on{background:#fff;color:#1e1b2e;box-shadow:0 1px 3px rgba(30,27,46,.12)}
+.md-top{display:block;border-radius:16px;background:#fff;overflow:hidden;text-decoration:none;color:#1e1b2e;box-shadow:0 6px 20px rgba(91,61,179,.10);margin-bottom:6px}.md-top img{width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;display:block}.md-top div{padding:12px 14px 14px}.md-top b{display:block;font-size:16px;line-height:1.45;margin:6px 0 4px}.md-top small{font-size:12px;color:#3d3a52}.md-top span{font-size:11px;color:#6b6780;margin-left:6px}
+.md-day{font-size:12px;font-weight:800;color:#6b6780;margin:16px 2px 8px}
+.md-it{display:flex;gap:12px;padding:12px;border-radius:14px;background:#fff;border:1px solid #e7e3f1;color:#1e1b2e;text-decoration:none;margin-bottom:8px}.md-it.is-end{opacity:.6}
+.md-th{flex:none;width:64px;height:64px;border-radius:10px;background:#f6f3fc;border:1px solid #e7e3f1;overflow:hidden;display:flex;align-items:center;justify-content:center}.md-th img{width:100%;height:100%;object-fit:contain;display:block}.md-th.ph{font-size:10px;line-height:1.3;text-align:center;padding:2px;box-sizing:border-box;font-weight:800;color:#6d4aa6;background:linear-gradient(135deg,#ede9fe,#e8eefb)}
+.md-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.md-b b{font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.md-b small{font-size:12px;color:#3d3a52;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-tg{display:flex;gap:6px;align-items:center}.md i{font-style:normal}.md-c,.md-new,.md-st{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;white-space:nowrap}.md-c.lot{background:#6d4aa6}.md-c.souba{background:#1f5aa8}.md-new{background:#dc2626}
+.md-st{background:#fdecec;color:#b91c1c}.md-st.up{background:#e8eefb;color:#1f5aa8}.md-st.end{background:#f1eff7;color:#6b6780}.md-st:empty{display:none}
+.md-none{font-size:13px;color:#6b6780;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:18px;text-align:center}
+.md-more{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.md-more a{height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#fff;border:1px solid #d9d4e8;color:#1e1b2e;font-size:13.5px;font-weight:800;text-decoration:none}
+</style>`;
+  const JS = `(function(){var now=Date.now(),q=function(s){return [].slice.call(document.querySelectorAll(s))};
+q('.md-it[data-k=lot]').forEach(function(a){var s=Date.parse(a.getAttribute('data-s')),e=Date.parse(a.getAttribute('data-e')),t=a.querySelector('.md-st'),d,ed=a.getAttribute('data-ed');
+if(now-Number(a.getAttribute('data-c'))<1728e5)a.querySelector('.md-new').hidden=false;
+if(s>now){d=Math.ceil((s-now)/864e5);t.textContent=d<=1?'まもなく受付開始':'受付開始まで'+d+'日';t.className='md-st up'}
+else if(e<now){t.textContent='受付終了';t.className='md-st end';a.classList.add('is-end');a.querySelector('.md-new').hidden=true}
+else if(isNaN(e)){t.textContent='受付中'}
+else{d=Math.floor((e-now)/864e5);t.textContent='締切 '+ed+'・'+(d<1?'本日まで':'あと'+d+'日')}});
+var tabs=document.getElementById('mdTabs');tabs.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var k=b.getAttribute('data-k');
+[].forEach.call(tabs.children,function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});
+q('[data-k]').forEach(function(a){if(a.parentNode!==tabs)a.style.display=!k||a.getAttribute('data-k')===k?'':'none'});
+q('.md-day').forEach(function(h){var n=h.nextElementSibling,v=false;while(n&&!n.classList.contains('md-day')&&n.classList.contains('md-it')){if(n.style.display!=='none')v=true;n=n.nextElementSibling}h.style.display=v?'':'none'});
+var c=q('.md-it,.md-top').some(function(a){return a.style.display!=='none'});document.getElementById('mdNone').hidden=c});})();`;
+  const body = CSS + `<div class="md"><h1>メディア</h1><p class="md-lead">トレカの相場まとめと、抽選・予約の新着情報をまとめてチェックできます（${mdj(TODAY)}更新）。</p>
+<div class="md-tabs" id="mdTabs" role="tablist"><button role="tab" aria-selected="true" class="on" data-k="">すべて</button><button role="tab" aria-selected="false" data-k="souba">相場まとめ</button><button role="tab" aria-selected="false" data-k="lot">抽選</button></div>
+${top ? `<a class="md-top" data-k="souba" href="${artUrl(top.id)}"><img src="/img/ogp-souba.jpg" alt="" width="1200" height="630" loading="lazy"><div><i class="md-c souba">相場</i><span>${jdate(top.published)} 公開</span><b>${esc(top.title)}</b><small>1週間の値上がり・値下がりランキングと、タイトル別の動きをまとめました。</small></div></a>` : ''}
+${feed}
+<p class="md-none" id="mdNone"${top || feed ? ' hidden' : ''}>まだ記事がありません。</p>
+<div class="md-more"><a href="/souba/">相場まとめの一覧 ›</a><a href="/chusen/">抽選・予約の一覧 ›</a></div></div>`;
+  const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'ローリエ本舗 メディア', url: ORIGIN + url, publisher: { '@type': 'Organization', name: 'ローリエ本舗' } }];
   write(path.join(OUT, url, 'index.html'), rankShell(s, writeSharedCss(s), {
-    title: 'メディア（準備中）｜ローリエ本舗', desc: 'ローリエ本舗のメディアページです。ただいま準備中です。', url, ld: [crumbsLd(crumbs)], crumbs, body })
-    .replace('</head>', '<meta name="robots" content="noindex">\n</head>'));
+    title: `トレカの相場まとめ・抽選情報【${mdj(TODAY)}更新】｜メディア｜ローリエ本舗`, desc: 'ポケカ・ユニオンアリーナの買取相場まとめと、トレカの抽選・予約の新着情報をまとめてお届けします。', url, ld, crumbs, body, script: JS }));
+  if (sitemap) sitemap.push([url, TODAY, 'daily', '0.7']);
 }
 
 // ---------- 作品別 当たり・高額カードランキング（2号店ユニアリ） ----------
@@ -1553,12 +1588,14 @@ function lotteryRows(d) {
       result: pick(l, 'result_at', 'announce_at', 'result_date'),
       method: m ? (METHODS[String(m).toLowerCase()] || String(m)) : null,
       area: (a => a ? (AREAS[String(a).toLowerCase()] || String(a)) : null)(pick(l, 'area', 'region', 'area_label')),
+      created: pick(l, 'created_at', 'inserted_at', 'published_at'),
       url: pick(l, 'apply_url', 'url', 'source_url', 'link'),
       note: pick(l, 'purchase_note'), cond: pick(l, 'conditions'), cat: pick(p, 'category'), maker: pick(p, 'maker'),
       hidden: pick(l, 'is_hidden', 'hidden', 'deleted_at') ? true : (l.published === false || l.is_published === false || (l.status != null && l.status !== 'published')),
     };
   }).filter(x => x.id && x.product && !x.hidden && /^https?:\/\//.test(String(x.url || 'https://')));
 }
+let LOT_FEED = [];
 async function buildLottery(s, sitemap) {
   if (!s) return;
   let d;
@@ -1579,7 +1616,8 @@ async function buildLottery(s, sitemap) {
   const pUrl = x => `/chusen/p/${x.pKey}/`, sUrl = x => `/chusen/s/${x.sKey}/`;
   const okImg = u => /^https:\/\//.test(String(u || ''));
   const thumb = (x, cls) => okImg(x.image) ? `<span class="${cls}"><img src="${esc(x.image)}" alt="${esc(x.product)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('ph');this.parentNode.textContent='${esc(x.genreName)}'"></span>` : `<span class="${cls} ph" aria-hidden="true">${esc(x.genreName)}</span>`;
-  const card = (x, hide) => `<article class="lt" data-g="${esc(x.genre)}" data-s="${esc(x.start || '')}" data-e="${esc(x.end || '')}">
+  const anchor = x => 'l-' + x.id.replace(/[^0-9A-Za-z_-]/g, '');
+  const card = (x, hide) => `<article class="lt"${hide === 'p' ? ` id="${anchor(x)}"` : ''} data-g="${esc(x.genre)}" data-s="${esc(x.start || '')}" data-e="${esc(x.end || '')}">
   <div class="lt-top"><span class="lt-g">${esc(x.genreName)}</span><span class="lt-st"></span></div>
   ${hide === 'p' ? '' : `<a class="lt-hd" href="${pUrl(x)}">${thumb(x, 'lt-th')}<h3>${esc(x.product)}</h3></a>`}
   <p class="lt-shop">${hide === 's' ? '' : `<a href="${sUrl(x)}">${esc(x.shop)}</a>`}${x.label ? ` <span>${esc(x.label)}</span>` : ''}</p>
@@ -1610,6 +1648,8 @@ async function buildLottery(s, sitemap) {
 .lt-foot a{margin-left:auto;font-size:13px;font-weight:900;color:#fff;background:linear-gradient(90deg,#6d4aa6,#2f63b8);padding:8px 14px;border-radius:10px;text-decoration:none}
 .lt-empty{font-size:13px;color:#6b6780;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:18px;text-align:center}.lt-note{font-size:11.5px;line-height:1.8;color:#9a96ab;margin-top:20px}
 #closed .lt,.lt.is-end{opacity:.7}
+.lt:target{border:2px solid #6d4aa6;scroll-margin-top:12px;opacity:1}
+.lt-buy{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:14px;margin-top:18px}.lt-buy h2{margin:0 0 4px}.lt-buy p{font-size:12.5px;line-height:1.7;color:#3d3a52;margin:0 0 10px}.lt-buy div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lt-buy a{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;color:#fff;text-decoration:none;font-size:14px;font-weight:900}.lt-buy a small{font-size:11px;font-weight:700}.lt-buy a.h{background:linear-gradient(135deg,#5b3db3,#8b6fe0)}.lt-buy a.n{background:linear-gradient(135deg,#2f63b8,#4a82d0)}
 .lt-info{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:14px;font-size:13px;line-height:1.9;color:#3d3a52;margin-bottom:6px}.lt-info b{color:#1e1b2e}
 .lt-day{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:12px 0;border-top:1px solid #e7e3f1}.lt-day:first-of-type{border-top:0}.lt-day .dt{font-size:15px;font-weight:900;color:#1e1b2e}.lt-day .dt small{display:block;font-size:11px;color:#9a96ab;font-weight:700}.lt-day .dt.sun{color:#dc2626}.lt-day .dt.sat{color:#2f63b8}
 .lt-day ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lt-day li{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e7e3f1;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6}.lt-day li .lt-th{width:48px;height:48px}.lt-day li>div{min-width:0}.lt-day li a{color:#1e1b2e;font-weight:800;text-decoration:none}.lt-day li small{display:block;color:#6b6780;font-size:12px}.lt-day li i{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;margin-right:6px}.lt-day li i.e{background:#fdeaea;color:#dc2626}.lt-day li i.s{background:#e8eefb;color:#2f63b8}
@@ -1647,6 +1687,7 @@ ${sec('upcoming', 'これから始まる抽選', upcoming, 'これから始ま�
 ${sec('closed', '受付が終わった抽選', closed, '')}`, '0.7');
 
   // 商品ごと
+  const BUY = { pokemon: ['/honten/', '/akiba2/pokeca/', 'ポケカ・PSA'], unionarena: ['/honten/ua/', '/akiba2/ua/', 'ユニアリ'] };
   const group = key => { const m = new Map(); for (const x of rows) { if (!m.has(x[key])) m.set(x[key], []); m.get(x[key]).push(x); } return m; };
   const P = group('pKey'), S = group('sKey');
   for (const [k, list] of P) {
@@ -1660,6 +1701,7 @@ ${sec('closed', '受付が終わった抽選', closed, '')}`, '0.7');
       `<h1>${esc(x.product)}の抽選・予約情報</h1>${nav('')}
 <div class="lt-pd">${thumb(x, 'lt-hero')}<div class="lt-info">${o ? `<b>${esc(x.product)}</b>の抽選は、現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : `<b>${esc(x.product)}</b>の抽選は、現在受付中のものはありません。`}${u ? `これから始まる抽選が ${u}件 あります。` : ''}${x.cat || x.maker ? `<br>${[x.cat, x.maker].filter(Boolean).map(esc).join('／')}` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${typeof x.price === 'number' || /^\d+$/.test(String(x.price)) ? Number(x.price).toLocaleString('ja-JP') + '円' : esc(String(x.price))}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div></div>
 <h2>抽選・予約の一覧<small>${list.length}件</small></h2>${grid(order(list), 'p')}
+${BUY[x.genre] ? `<section class="lt-buy"><h2>当たったら、買取価格をチェック</h2><p>${esc(x.genreName)}のカードの買取価格を、店舗ごとの買取表で見られます。</p><div><a class="h" href="${BUY[x.genre][0]}"><small>本店</small>${BUY[x.genre][2]}買取表</a><a class="n" href="${BUY[x.genre][1]}"><small>2号店</small>${BUY[x.genre][2]}買取表</a></div></section>` : ''}
 ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-links">${others.map(y => `<a href="${pUrl(y)}">${esc(y.product)}</a>`).join('')}</div>` : ''}`, '0.6');
   }
   // 店舗ごと
@@ -1687,7 +1729,12 @@ ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-
     'ポケモンカード・ワンピースカードなどの抽選販売の締切日と受付開始日を、日付ごとにまとめたカレンダーです。', TOP.concat([['締切カレンダー', '/chusen/calendar/']]),
     `<h1>トレカ抽選の締切カレンダー</h1><p class="lt-lead">今日から45日ぶんの、抽選の締切と受付開始を日付ごとにまとめています（${mdj(TODAY)}更新）。</p>${nav('cal')}
 ${dayHtml || '<p class="lt-empty">この期間に締切・受付開始の抽選はありません。</p>'}`, '0.6');
-  // トップページに入口のバナーを足す（「買取の流れ」のバナーの下）
+  // メディア（/media/）に並べる：新しく載った抽選を1件ずつ。押すと商品ページのその抽選へ
+  if (LOTTERY_PUBLIC) {
+    const ft = x => Math.min(ms(x.created) || ms(x.start) || 0, now);
+    LOT_FEED = rows.filter(x => ft(x) > now - 45 * 864e5).sort((a, b) => ft(b) - ft(a)).slice(0, 60).map(x => ({ t: ft(x), html:
+      `<a class="md-it" data-k="lot" data-c="${ft(x)}" data-s="${esc(x.start || '')}" data-e="${esc(x.end || '')}" data-ed="${x.end ? fmt(x.end).replace(/\(.*/, '') : ''}" href="${pUrl(x)}#${anchor(x)}">${thumb(x, 'md-th')}<span class="md-b"><span class="md-tg"><i class="md-c lot">抽選</i><i class="md-new" hidden>NEW</i></span><b>${esc(x.product)}</b><small>${esc([x.shop, x.method].filter(Boolean).join('｜'))}</small><span><i class="md-st"></i></span></span></a>` }));
+  }
   // トップページのバナーはやめた（抽選は下のタブ・上のメニュー・フッターから開く）
   console.log(`  抽選情報：受付中 ${open.length}／開始前 ${upcoming.length}／商品 ${P.size}／店舗 ${S.size}／全 ${pages}ページ（${LOTTERY_PUBLIC ? '公開' : '非公開・noindex'}）`);
 }
