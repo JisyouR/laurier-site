@@ -1373,7 +1373,8 @@ function addChrome() {
       h = h.replace(/(<header class="g-head">[\s\S]*?)(<div class="g-nav">)/, (m, a, b) => a + pc + b)
         .replace(/(<div class="ad">[^<]*<br>13:00〜20:00)(<\/div>)/g, '$1（水曜定休）$2')
         .replace(/(<small class="g-copy">)/, '$1<a href="/chusen/" style="color:inherit;text-decoration:underline">抽選・予約情報</a>　<a href="/media/" style="color:inherit;text-decoration:underline">メディア</a>　')
-        .replace('</body>', CHROME_CSS + '\n' + tab + '\n</body>');
+        .replace('</head>', CHROME_CSS + '\n</head>')   // 見た目の指定は先頭に置く（下に置くと、読み込みの途中で上のメニューが素の文字で一瞬見えてしまう）
+        .replace('</body>', tab + '\n</body>');
       fs.writeFileSync(f, h); n++;
     } } };
   walk(OUT);
