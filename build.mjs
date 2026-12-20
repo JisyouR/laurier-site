@@ -262,7 +262,8 @@ async function main() {
     nCards += r.cards; nTitles += r.titles; nRetired += r.retired;
   }
   const nArts = await buildSouba(shops, soubaList, sitemap);
-  buildHome(shops, soubaList);
+  buildHome(shops, soubaList, await getNotice());
+  buildMedia(shops.find(x => x.dir === 'akiba2/ua/'));
   build404(shops[2]);
   buildAbout(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildAccount(shops.find(x => x.dir === 'akiba2/ua/'));
@@ -279,6 +280,7 @@ async function main() {
   writeFavData();
   buildFavorites(shops.find(x => x.dir === 'akiba2/ua/'));
   addAccountLinks();
+  addChrome();
   console.log(`完了：作品ページ ${nTitles}／ランキング ${shops.reduce((a, s) => a + (s.nRank || 0), 0)}／キャラ ${shops.reduce((a, s) => a + (s.nChara || 0), 0)}／PSA10別 ${shops.reduce((a, s) => a + (s.nPsa || 0), 0)}／カードページ ${nCards}（うち掲載外 ${nRetired}）／相場記事 ${nArts}／サイトマップ ${sitemap.length}件`);
 }
 
@@ -777,7 +779,7 @@ async function buildSouba(shops, list, sitemap) {
 
 // ---------- サイトのトップページ：値上がりカード・高額買取ランキング・人気の作品 ----------
 // 店舗どうしの価格は並べない（1枚に出すのは1店舗だけ）
-function buildHome(shops, souba) {
+function buildHome(shops, souba, notice) {
   const p = path.join(OUT, 'index.html');
   let h = read(p);
   if (!h.includes('<div id="homeSeo"></div>')) { console.warn('  トップページに homeSeo がありません'); return; }
@@ -786,7 +788,7 @@ function buildHome(shops, souba) {
   const shopTag = s => `<span class="hs-shop ${s.store === '本店' ? 'h' : 'n'}">${s.store}</span>`;
   const nameR = c => esc(c.name) + (c.rarity ? '（' + esc(c.rarity) + '）' : '');
   const priced = s => s ? s.list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price) : [];
-  let out = `<a class="hs-kt" href="/kaitori/"><span><small>はじめての方へ</small><b>買取の流れ・必要なもの</b><em>本人確認書類・未成年の方・お支払い方法</em></span><i aria-hidden="true">›</i></a>`;
+  let out = '';   // 「はじめての方へ」「抽選」のバナーはトップから外した（入口は下のタブ・メニュー・フッター・買取表ページに置く）
 
   // 1) 今週の値上がりカード（相場まとめの最新の週から）：ユニオンアリーナ／ポケカのタブ
   const lat = (souba && souba.latest) || {};
@@ -796,7 +798,7 @@ function buildHome(shops, souba) {
       if (!s) return '';
       const c = s.byMRN.get([x.m, x.r, x.n].map(v => String(v ?? '').trim()).join('|'));
       return `<a class="hs-up" href="${c ? cardUrl(s, c) : s.base}"><span class="im">${x.img ? `<img src="${esc(small(x.img, 280))}" alt="${esc(x.n)}" loading="lazy" decoding="async">` : ''}<span class="d">▲ +${yen(x.d)}</span></span>` +
-        `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span>${shopTag(s)}</span></a>`;
+        `<span class="tx"><span class="t">${esc(x.ct || '')}</span><span class="n">${esc(x.n)}${x.r ? '（' + esc(x.r) + '）' : ''}</span><span class="p">${yen(x.p)}</span></span></a>`;
     }).join('');
     return `<div class="hs-row" id="${id}"${hidden ? ' hidden' : ''}>${items || '<p class="hs-note">今週は値上がりしたカードがありませんでした。</p>'}</div>`;
   };
@@ -809,14 +811,19 @@ function buildHome(shops, souba) {
   // 2) 高額買取ランキング：ユニオンアリーナ（2号店）／ポケカ（本店）
   const rank = (s, id, hidden) => {
     const list = priced(s).slice(0, 5);
-    return `<div id="${id}"${hidden ? ' hidden' : ''}><ol class="hs-rank">${list.map((c, i) => `<li><span class="no">${i + 1}</span>` +
-      `${c.imageUrl ? `<img src="${esc(small(c.imageUrl, 120))}" alt="" loading="lazy" decoding="async">` : '<img alt="">'}` +
-      `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span><span class="m">${esc(c.title.name)}｜${esc(c.model)}</span>${shopTag(s)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol>${s && s.rank && s.rank.size ? `<a class="hs-more" href="${s.base}rank/">作品別の当たりランキングを見る ›</a>` : s && s.psa ? `<a class="hs-more" href="${s.base}psa10/">PSA10 高額買取ランキングを見る ›</a>` : ''}</div>`;
+    const img = (c, w) => c.imageUrl ? `<img src="${esc(small(c.imageUrl, w))}" alt="" loading="lazy" decoding="async">` : '<img alt="">';
+    const meta = c => `<span class="m">${esc(c.title.name)}｜${esc(c.model)}</span>`;
+    const [c1, ...rest] = list;
+    const more = s && s.rank && s.rank.size ? `<a class="hs-more" href="${s.base}rank/">作品別の当たりランキングを見る ›</a>` : s && s.psa ? `<a class="hs-more" href="${s.base}psa10/">PSA10 高額買取ランキングを見る ›</a>` : '';
+    return `<div id="${id}" class="hs-rk"${hidden ? ' hidden' : ''}>` +
+      (c1 ? `<a class="hs-r1" href="${cardUrl(s, c1)}">${img(c1, 280)}<span class="tx"><span class="no">1位</span><span class="n">${nameR(c1)}</span>${meta(c1)}<b>${esc(fmtPrice(c1.price))}</b></span></a>` : '') +
+      (rest.length ? `<div class="hs-box"><ol class="hs-rank" start="2">${rest.map((c, i) => `<li><span class="no">${i + 2}</span>${img(c, 120)}` +
+        `<a href="${cardUrl(s, c)}"><span class="n">${nameR(c)}</span>${meta(c)}</a><b>${esc(fmtPrice(c.price))}</b></li>`).join('')}</ol></div>` : '') + more + `</div>`;
   };
   if (nigoUa || honPk) {
-    out += `<section class="hs" aria-labelledby="hs-rank"><div class="hs-h"><h2 id="hs-rank">高額買取ランキング</h2></div><div class="hs-box">` +
+    out += `<section class="hs" aria-labelledby="hs-rank"><div class="hs-h"><h2 id="hs-rank">高額買取ランキング</h2><span class="hs-date">${jdate(TODAY)} 更新</span></div>` +
       `<div class="hs-tabs" role="group" aria-label="種類"><button type="button" data-tab="hsRankUa" aria-pressed="true">ユニオンアリーナ</button><button type="button" data-tab="hsRankPk" aria-pressed="false">ポケカ</button></div>` +
-      `<p class="hs-note">買取価格の上位5枚（${jdate(TODAY)} 更新）</p>` + rank(nigoUa, 'hsRankUa', false) + rank(honPk, 'hsRankPk', true) + `</div></section>`;
+      rank(nigoUa, 'hsRankUa', false) + rank(honPk, 'hsRankPk', true) + `</section>`;
   }
 
   // 3) 人気の作品から探す（店舗タブ。カードの種類が多い順）
@@ -833,7 +840,53 @@ function buildHome(shops, souba) {
   }
 
   h = h.replace('<div id="homeSeo"></div>', `<div id="homeSeo">${out}</div>`);
+  // お知らせ（スプレッドシートに「表示」で書いた1件目だけ。無ければ帯ごと出さない）
+  if (notice && notice.text) {
+    const inner = `<span class="lb">お知らせ</span><span class="t">${esc(notice.text)}</span>`;
+    const ext = /^https?:/.test(notice.url || '') && !String(notice.url).startsWith(ORIGIN);
+    h = h.replace('<div id="homeNotice"></div>', `<div id="homeNotice">` + (notice.url
+      ? `<a class="hs-nt" href="${esc(notice.url)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${inner}<i aria-hidden="true">›</i></a>` : `<div class="hs-nt">${inner}</div>`) + `</div>`);
+  }
   write(p, h);
+}
+
+// ---------- お知らせ（トップに1行）。スプレッドシートの1行目は見出し［表示｜お知らせ｜リンク］ ----------
+// 「表示」の列に ○ を入れた行のうち、いちばん上の1件を出す。スプシのIDは Netlify の環境変数 NOTICE_SHEET_ID（未設定なら何も出さない）
+const NOTICE_SHEET_ID = String(process.env.NOTICE_SHEET_ID || '').replace(/[^0-9A-Za-z_-]/g, '');
+async function getNotice() {
+  let rows = null;
+  try {
+    if (FIXTURE_DIR) { const f = path.join(FIXTURE_DIR, 'notice.csv'); rows = fs.existsSync(f) ? parseCsv(fs.readFileSync(f, 'utf8')) : null; }
+    else if (NOTICE_SHEET_ID) {
+      const r = await fetch(`https://docs.google.com/spreadsheets/d/${NOTICE_SHEET_ID}/export?format=csv`, { redirect: 'follow' });
+      const t = await r.text();
+      if (!r.ok || /^\s*</.test(t)) throw new Error('HTTP ' + r.status + '（共有が「リンクを知っている全員」になっているか確認）');
+      rows = parseCsv(t);
+    }
+  } catch (e) { console.warn('  お知らせスプシを読めません：', e.message); }
+  if (!rows) return null;
+  const on = v => /^(○|〇|◯|o|true|1|表示|する|yes)$/i.test(String(v || '').trim());
+  const row = rows.slice(1).find(r => on(r[0]) && String(r[1] || '').trim());
+  if (!row) return null;
+  const url = String(row[2] || '').trim();
+  console.log('  お知らせ：' + String(row[1]).trim());
+  return { text: String(row[1]).trim().slice(0, 80), url: /^(https?:\/\/|\/)/.test(url) ? url : '' };
+}
+
+// ---------- メディア（/media/）。記事ができるまでは「準備中」。検索にもサイトマップにも出さない ----------
+function buildMedia(s) {
+  if (!s) return;
+  const url = '/media/';
+  const crumbs = [['TOP', '/'], ['メディア', url]];
+  const body = `<section class="rk-sec"><h1 style="font-size:20px;line-height:1.4">メディア</h1>
+<div class="rk-box" style="margin-top:12px;text-align:center;padding:36px 16px">
+<p style="font-size:15px;font-weight:800">ただいま準備中です</p>
+<p style="margin-top:8px;font-size:13px;line-height:1.8;color:#5b5675">相場のまとめや新弾の情報などを、こちらでお届けする予定です。<br>公開まで、もうしばらくお待ちください。</p>
+<div class="rk-chips" style="margin-top:16px;justify-content:center"><a href="/">TOPページへ ›</a><a href="/souba/">相場まとめを見る ›</a></div>
+</div></section>`;
+  write(path.join(OUT, url, 'index.html'), rankShell(s, writeSharedCss(s), {
+    title: 'メディア（準備中）｜ローリエ本舗', desc: 'ローリエ本舗のメディアページです。ただいま準備中です。', url, ld: [crumbsLd(crumbs)], crumbs, body })
+    .replace('</head>', '<meta name="robots" content="noindex">\n</head>'));
 }
 
 // ---------- 作品別 当たり・高額カードランキング（2号店ユニアリ） ----------
@@ -1169,9 +1222,9 @@ ${rk.length ? `<section class="rk-sec"><h2>作品の当たりランキング</h2
 // ---------- 運営者情報 /about/ ----------
 const COMPANY = { name: '株式会社woorth', rep: '代表取締役 中野 泰輔', license: '東京都公安委員会 第301002416292号', tel: '080-8121-4646' };
 const STORES = [
-  { name: 'ローリエ本舗 AKIHABARA 本店', addr: '東京都千代田区外神田3-16-13 AKIHABARA KADAN 7F', street: '外神田3-16-13 AKIHABARA KADAN 7F', hours: '13:00〜20:00', x: 'laurier_akiba',
+  { name: 'ローリエ本舗 AKIHABARA 本店', addr: '東京都千代田区外神田3-16-13 AKIHABARA KADAN 7F', street: '外神田3-16-13 AKIHABARA KADAN 7F', hours: '13:00〜20:00（毎週水曜日は定休日）', x: 'laurier_akiba',
     deal: 'ポケモンカード・PSA鑑定品・ユニオンアリーナ', links: [['ポケカ・PSA買取表', '/honten/'], ['ユニアリ買取表', '/honten/ua/']] },
-  { name: 'ローリエ本舗 AKIHABARA 2号店', addr: '東京都千代田区外神田4-9-2 千住ビル 6F', street: '外神田4-9-2 千住ビル 6F', hours: '13:00〜20:00', x: 'laurier_akiba2',
+  { name: 'ローリエ本舗 AKIHABARA 2号店', addr: '東京都千代田区外神田4-9-2 千住ビル 6F', street: '外神田4-9-2 千住ビル 6F', hours: '13:00〜20:00（毎週水曜日は定休日）', x: 'laurier_akiba2',
     deal: 'ユニオンアリーナ・ポケモンカード', links: [['ユニアリ買取表', '/akiba2/ua/'], ['ユニアリ当たりランキング', '/akiba2/ua/rank/']] },
 ];
 function buildAbout(s, sitemap) {
@@ -1225,6 +1278,60 @@ function addAccountLinks() {
     } } };
   walk(OUT);
   console.log(`  ヘッダーにログインを追加：${n}ページ`);
+}
+
+// 全ページに、スマホ用の下のタブ（ホーム／お気に入り／抽選／メディア／マイページ）と、パソコン用の上のメニューを足す
+// ・スマホ（幅900px未満）：画面の下に固定のタブ。パソコン：タブは出さず、ヘッダーにメニューを出す
+// ・フッターの営業時間に「水曜定休」を足し、抽選・メディアへのリンクも足す
+const TAB_SVG = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  fav: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  lot: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12" stroke-dasharray="2 2"/>',
+  media: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h5v4H7zM15 9h2M15 13h2M7 16h10"/>',
+  my: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+};
+const TABS = [['home', 'ホーム', '/'], ['fav', 'お気に入り', '/favorites/'], ['lot', '抽選', '/chusen/'], ['media', 'メディア', '/media/'], ['my', 'マイページ', '/mypage/']];
+const PC_NAV = [['home', 'ホーム', '/'], ['lot', '抽選・予約', '/chusen/'], ['media', 'メディア', '/media/'], ['kaitori', 'はじめての方へ', '/kaitori/']];
+const CHROME_CSS = `<style id="g-chrome">
+.g-tab{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #e7e3f1;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.g-tab a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:46px;color:#6b6780;font-size:10px;font-weight:700;text-decoration:none;line-height:1.2}
+.g-tab a[aria-current]{color:#5b3db3;font-weight:800}
+.g-tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body{padding-bottom:calc(59px + env(safe-area-inset-bottom))}
+.kt-bar{bottom:calc(59px + env(safe-area-inset-bottom)) !important;padding-bottom:10px !important}
+.g-pc{display:none}
+.g-head{position:static}
+@media (min-width:900px){
+.g-tab{display:none}body{padding-bottom:0}
+.kt-bar{bottom:0 !important;padding-bottom:calc(10px + env(safe-area-inset-bottom)) !important}
+.g-pc{display:flex;align-items:center;gap:24px;margin:0 auto 0 12px;font-size:14px;font-weight:800;white-space:nowrap}
+.g-pc a{display:flex;align-items:center;min-height:44px;color:#1e1b2e;text-decoration:none}
+.g-pc a[aria-current]{color:#5b3db3}
+}
+@media print{.g-tab{display:none}}
+</style>`;
+function addChrome() {
+  let n = 0;
+  const kindOf = u => u === '/' ? 'home' : /^\/favorites\//.test(u) ? 'fav' : /^\/chusen\//.test(u) ? 'lot' : /^\/media\//.test(u) ? 'media' : /^\/(mypage|login)\//.test(u) ? 'my' : /^\/kaitori\//.test(u) ? 'kaitori' : '';
+  const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const f = path.join(d, e.name);
+    if (e.isDirectory()) walk(f);
+    else if (e.name.endsWith('.html')) {
+      let h = fs.readFileSync(f, 'utf8');
+      if (h.includes('id="g-chrome"') || !h.includes('<header class="g-head">') || !h.includes('</body>')) continue;
+      const u = '/' + path.relative(OUT, f).split(path.sep).join('/').replace(/index\.html$/, '');
+      const k = kindOf(u);
+      const cur = x => x === k ? ' aria-current="page"' : '';
+      const tab = `<nav class="g-tab" aria-label="メインメニュー">${TABS.map(([x, l, href]) => `<a href="${href}"${cur(x)}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[x]}</svg>${l}</a>`).join('')}</nav>`;
+      const pc = `<nav class="g-pc" aria-label="メニュー">${PC_NAV.map(([x, l, href]) => `<a href="${href}"${cur(x)}>${l}</a>`).join('')}</nav>`;
+      h = h.replace(/(<header class="g-head">[\s\S]*?)(<div class="g-nav">)/, (m, a, b) => a + pc + b)
+        .replace(/(<div class="ad">[^<]*<br>13:00〜20:00)(<\/div>)/g, '$1（水曜定休）$2')
+        .replace(/(<small class="g-copy">)/, '$1<a href="/chusen/" style="color:inherit;text-decoration:underline">抽選・予約情報</a>　<a href="/media/" style="color:inherit;text-decoration:underline">メディア</a>　')
+        .replace('</body>', CHROME_CSS + '\n' + tab + '\n</body>');
+      fs.writeFileSync(f, h); n++;
+    } } };
+  walk(OUT);
+  console.log(`  下のタブ・上のメニューを追加：${n}ページ`);
 }
 
 // ---------- 管理画面（会員数など）。検索にもサイトマップにも出さない ----------
@@ -1581,14 +1688,7 @@ ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-
     `<h1>トレカ抽選の締切カレンダー</h1><p class="lt-lead">今日から45日ぶんの、抽選の締切と受付開始を日付ごとにまとめています（${mdj(TODAY)}更新）。</p>${nav('cal')}
 ${dayHtml || '<p class="lt-empty">この期間に締切・受付開始の抽選はありません。</p>'}`, '0.6');
   // トップページに入口のバナーを足す（「買取の流れ」のバナーの下）
-  if (LOTTERY_PUBLIC) {
-    const f = path.join(OUT, 'index.html');
-    let h = read(f);
-    const soon = open.find(x => x.end);
-    const bn = `<a class="hs-kt" href="/chusen/" style="margin-top:10px;background:linear-gradient(135deg,#2f63b8,#4a82d0)"><span><small>抽選・予約情報</small><b>トレカの抽選・予約情報まとめ</b><em>${open.length ? `受付中 ${open.length}件${soon ? `・いちばん早い締切は ${fmt(soon.end)}` : ''}` : 'ポケカ・ワンピースなどの抽選を締切順に'}${upcoming.length ? `・まもなく開始 ${upcoming.length}件` : ''}</em></span><i aria-hidden="true">›</i></a>`;
-    if (!h.includes('href="/chusen/"') && /<a class="hs-kt" href="\/kaitori\/">[\s\S]*?<\/a>/.test(h)) { h = h.replace(/(<a class="hs-kt" href="\/kaitori\/">[\s\S]*?<\/a>)/, '$1' + bn); fs.writeFileSync(f, h); }
-    else console.warn('  抽選情報：トップページにバナーを入れられませんでした');
-  }
+  // トップページのバナーはやめた（抽選は下のタブ・上のメニュー・フッターから開く）
   console.log(`  抽選情報：受付中 ${open.length}／開始前 ${upcoming.length}／商品 ${P.size}／店舗 ${S.size}／全 ${pages}ページ（${LOTTERY_PUBLIC ? '公開' : '非公開・noindex'}）`);
 }
 

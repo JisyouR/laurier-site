@@ -15,7 +15,9 @@
     '#lsMenu .out{margin-top:auto;border-top:1px solid #f1eff7;border-bottom:0;color:#c23b3b;justify-content:center;min-height:54px}' +
     '@media (prefers-reduced-motion:reduce){#lsMenu .bg,#lsMenu .pn{transition:none}}';
   var LINKS = [['マイページ', [['マイページ', '/mypage/'], ['お気に入りのカード', '/favorites/'], ['資産推移', '/favorites/#chart']]],
-    ['サイト', [['TOPページ', '/'], ['抽選・予約情報', '/chusen/'], ['買取の流れ・必要なもの', '/kaitori/']]]];
+    ['本店', [['ポケカ・PSA買取表', '/honten/'], ['ポケカ・PSA価格変動', '/honten/changes/'], ['ユニアリ買取表', '/honten/ua/'], ['ユニアリ価格変動', '/honten/ua/changes/'], ['査定状況', '/satei/?s=honten']]],
+    ['2号店', [['ポケカ・PSA買取表', '/akiba2/pokeca/'], ['ポケカ・PSA価格変動', '/akiba2/pokeca/changes/'], ['ユニアリ買取表', '/akiba2/ua/'], ['ユニアリ価格変動', '/akiba2/ua/changes/'], ['査定状況', '/satei/?s=nigo']]],
+    ['サイト', [['TOPページ', '/'], ['抽選・予約情報', '/chusen/'], ['メディア', '/media/'], ['相場まとめ', '/souba/'], ['買取の流れ・必要なもの', '/kaitori/'], ['運営者情報', '/about/']]]];
   function make() {
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     box = document.createElement('div'); box.id = 'lsMenu'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'メニュー');

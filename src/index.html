@@ -47,10 +47,49 @@
 
   /* メインビジュアル */
   .hero { padding: 14px 16px 0; }
-  .hero img { width: 100%; height: auto; aspect-ratio: 1600 / 798; border-radius: 14px; box-shadow: 0 8px 22px rgba(76, 29, 149, .14); background: #ede9fe; }
-  .lead { text-align: center; margin: 20px 16px 4px; }
-  .lead h1 { font-size: 17px; line-height: 1.5; }
-  .lead h1 small { display: block; font-size: 12px; color: var(--sub); font-weight: 700; }
+  .hero img { width: 100%; height: auto; aspect-ratio: 1600 / 798; border-radius: 16px; box-shadow: 0 6px 20px rgba(91, 61, 179, .10); background: #ede9fe; }
+  .lead { text-align: center; margin: 16px 16px 0; }
+  .lead h1 { font-size: 19px; line-height: 1.4; font-weight: 900; }
+  .lead h1 small { display: block; font-size: 12px; color: var(--honten); font-weight: 700; margin-bottom: 2px; }
+
+  /* お知らせ（スプレッドシートに書いたときだけ出る） */
+  .hs-nt { display: flex; align-items: center; gap: 10px; margin: 14px 16px 0; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--ink); }
+  .hs-nt .lb { flex: none; padding: 2px 8px; border-radius: 6px; background: #c81e1e; color: #fff; font-size: 11px; font-weight: 700; }
+  .hs-nt .t { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; line-height: 1.5; }
+  .hs-nt i { flex: none; font-style: normal; color: var(--sub); font-size: 16px; font-weight: 700; }
+
+  /* 店舗を選ぶ */
+  .sel { margin: 24px 16px 0; }
+  .sel-n { font-size: 12px; color: var(--sub); }
+  .stores { display: grid; gap: 12px; margin-top: 12px; }
+  .store { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .st-top { display: flex; gap: 12px; padding: 12px; }
+  .st-ph { flex: none; width: 92px; height: 92px; object-fit: cover; border-radius: 10px; background: #ddd; }
+  .st-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .st-nm { display: flex; align-items: center; gap: 8px; }
+  .badge { padding: 3px 12px; border-radius: 999px; color: #fff; font-size: 14px; font-weight: 900; white-space: nowrap; }
+  .honten .badge { background: var(--honten); } .nigo .badge { background: var(--nigo); }
+  .floor { font-size: 12px; font-weight: 700; color: #3d3a52; }
+  .hours { font-size: 12px; color: #3d3a52; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tags span { padding: 2px 8px; border-radius: 999px; background: var(--chip); color: #3d3a52; font-size: 11px; font-weight: 700; }
+  .cta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 10px; }
+  .go { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 4px 6px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.3; transition: transform .1s; }
+  .go:active { transform: scale(.98); }
+  .honten .go { background: linear-gradient(135deg, #5b3db3, #8b6fe0); }
+  .nigo .go { background: linear-gradient(135deg, #2f63b8, #4a82d0); }
+  .sub { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--chip); }
+  .sub a, .sub button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; border: 0; border-left: 1px solid var(--chip); background: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .sub > :first-child { border-left: 0; }
+  .honten .sub a, .honten .sub button { color: var(--honten); } .nigo .sub a, .nigo .sub button { color: var(--nigo); }
+  .sub svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .sub button[aria-expanded="true"] { background: var(--chip); }
+  .info { margin: 0 12px 12px; padding: 12px; border-radius: 12px; background: #faf9fd; font-size: 12.5px; line-height: 1.7; color: #3f3a55; }
+  .info dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
+  .info dt { color: var(--sub); white-space: nowrap; }
+  .info dd { overflow-wrap: anywhere; }
+  .info a { color: #2563eb; text-decoration: underline; }
+
   .pop { margin: 26px 16px 0; }
   .pop h2 { font-size: 17px; }
   .rep h2 { display: flex; justify-content: space-between; align-items: baseline; }
@@ -68,58 +107,30 @@
   .pop h3 { margin: 14px 0 8px; font-size: 13px; color: var(--sub); }
   .pop ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
   .pop a { display: inline-block; padding: 7px 12px; border-radius: 999px; background: #fff; border: 1px solid #e2ddef; color: #1e1b2e; font-size: 13px; font-weight: 700; text-decoration: none; }
-  .lead p { font-size: 12px; color: var(--sub); margin-top: 3px; }
+  .pop h2 { font-size: 19px; }
+  @media (min-width: 900px) { .pop { margin-top: 44px; } .pop h2 { font-size: 24px; } }
 
-  /* 店舗カード */
-  .store { margin: 16px 16px 0; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 16px rgba(30, 27, 46, .06); }
-  .photo { position: relative; aspect-ratio: 16 / 7; background: #ddd; }
-  .photo img { width: 100%; height: 100%; object-fit: cover; }
-  .photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0,0,0,.55)); }
-  .badge { position: absolute; left: 12px; top: 12px; z-index: 1; padding: 4px 12px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 900; }
-  .honten .badge { background: var(--honten); } .nigo .badge { background: var(--nigo); }
-  .floor { position: absolute; right: 12px; bottom: 10px; z-index: 1; padding: 3px 10px; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; font-size: 12px; font-weight: 700; }
-  .body { padding: 12px 14px 14px; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .top img { height: 48px; width: auto; }
-  .walk { flex: none; text-align: right; font-size: 11px; font-weight: 700; color: var(--sub); line-height: 1.35; }
-  .walk b { display: block; font-size: 15px; color: var(--ink); }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .tags span { padding: 4px 10px; border-radius: 8px; background: var(--chip); color: #433d5c; font-size: 12px; font-weight: 700; }
-  .hours { margin-top: 10px; font-size: 12px; color: var(--sub); line-height: 1.5; }
-  .hours b { display: block; font-size: 13px; color: var(--ink); }
+  /* 買取表を見る（ページの最後） */
+  .bl { margin: 28px 16px 0; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 6px 20px rgba(91, 61, 179, .10); }
+  .bl h2 { font-size: 17px; }
+  .bl-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .bl-g a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 54px; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 900; text-align: center; }
+  .bl-g a small { font-size: 11px; font-weight: 700; }
+  .bl-g .h { background: linear-gradient(135deg, #5b3db3, #8b6fe0); } .bl-g .n { background: linear-gradient(135deg, #2f63b8, #4a82d0); }
 
-  .cta { display: grid; gap: 8px; margin-top: 14px; }
-  .go { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-radius: 14px; color: #fff; font-size: 16px; font-weight: 900; transition: transform .1s, box-shadow .15s; }
-  .go:active { transform: scale(.98); }
-  .go i { font-style: normal; flex: none; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.2); font-size: 11px; }
-  .go::after { content: ""; margin-left: auto; width: 9px; height: 9px; border-right: 2.5px solid currentColor; border-top: 2.5px solid currentColor; transform: rotate(45deg); flex: none; }
-  .honten .go { background: linear-gradient(120deg, var(--honten), var(--honten2)); box-shadow: 0 6px 14px rgba(109, 74, 166, .25); }
-  .nigo .go { background: linear-gradient(120deg, var(--nigo), var(--nigo2)); box-shadow: 0 6px 14px rgba(31, 90, 168, .25); }
-  .go.satei { background: #fff !important; color: #1e1b2e; border: 1.5px solid #d9d4e8; box-shadow: none !important; min-height: 48px; font-size: 14px; }
-  .go.satei i { background: #f1eff7; color: #6b6780; }
-  .go.soon { background: #f1f5f9 !important; color: #94a3b8; box-shadow: none !important; pointer-events: none; }
-  .go.soon i { background: #e2e8f0; }
-  .go.soon::after { content: "準備中"; width: auto; height: auto; border: 0; transform: none; font-size: 11px; padding: 3px 9px; border-radius: 999px; background: #e2e8f0; }
-
-  .sub { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .sub a, .sub button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border: 1.5px solid #d9d4e8; border-radius: 12px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
-  .sub svg { width: 15px; height: 15px; flex: none; }
-  .sub button[aria-expanded="true"] { background: var(--chip); }
-  .sub button .ar { width: 7px; height: 7px; border-right: 2px solid #6b6780; border-bottom: 2px solid #6b6780; transform: rotate(45deg); margin: -3px 0 0 2px; transition: transform .2s; }
-  .sub button[aria-expanded="true"] .ar { transform: rotate(-135deg); margin-top: 3px; }
-
-  .info { margin-top: 10px; padding: 12px; border-radius: 12px; background: #faf9fd; font-size: 12.5px; line-height: 1.7; color: #3f3a55; }
-  .info dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
-  .info dt { color: var(--sub); white-space: nowrap; }
-  .info dd { overflow-wrap: anywhere; }
-  .info a { color: #2563eb; text-decoration: underline; }
-
-  /* パソコン：2店舗を横に並べる */
+  /* パソコン：バナーを横いっぱい、2店舗を横に並べる */
   @media (min-width: 900px) {
-    body { max-width: 1080px; }
-    .hero, .lead { max-width: 760px; margin-left: auto; margin-right: auto; }
-    .stores { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 0 16px; align-items: start; }
-    .stores .store { margin: 16px 0 0; }
+    body { max-width: 1120px; }
+    .hero { padding-top: 28px; } .hero img { border-radius: 24px; }
+    .lead h1 { font-size: 28px; } .lead h1 small { font-size: 14px; }
+    .hs-nt { max-width: 720px; margin-left: auto; margin-right: auto; padding: 12px 16px; } .hs-nt .t { font-size: 14px; }
+    .sel { margin-top: 40px; }
+    .stores { grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    .st-top { padding: 18px; gap: 18px; } .st-ph { width: 150px; height: 150px; border-radius: 14px; }
+    .st-tx { gap: 10px; } .badge { font-size: 18px; padding: 4px 18px; } .floor, .hours { font-size: 14px; } .tags span { font-size: 12px; padding: 3px 10px; }
+    .cta { padding: 0 18px 14px; gap: 10px; } .go { min-height: 54px; font-size: 15px; border-radius: 14px; }
+    .sub a, .sub button { min-height: 48px; font-size: 13px; }
+    .bl { display: none; }
   }
 
 
@@ -209,8 +220,45 @@
   .hs-more { display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 10px; border-radius: 12px; background: linear-gradient(90deg, #2f63b8, #4a82d0); color: #fff; font-size: 13.5px; font-weight: 800; }
   .hs-works .c { font-size: 11px; color: var(--sub); }
   @media (min-width: 720px) { .hs-works { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* ===== 見出し・ランキング（1位を大きく）・ボタンの調整 ===== */
+  .hs-h h2 { font-size: 19px; }
+  .hs-date { font-size: 11px; color: var(--sub); white-space: nowrap; }
+  .hs-rk { margin-top: 12px; }
+  .hs-r1 { display: flex; gap: 14px; padding: 14px; border-radius: 18px; background: #fff; box-shadow: 0 6px 20px rgba(91,61,179,.10); }
+  .hs-r1 img { flex: none; align-self: flex-start; width: 88px; height: auto; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 8px; background: #ede9fe; }
+  .hs-r1 .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .hs-r1 .no { padding: 3px 12px; border-radius: 999px; background: #a87b0a; color: #fff; font-size: 12px; font-weight: 900; }
+  .hs-r1 .n { font-size: 15px; font-weight: 900; line-height: 1.35; overflow-wrap: anywhere; }
+  .hs-r1 .m { font-size: 11px; color: var(--sub); line-height: 1.4; overflow-wrap: anywhere; }
+  .hs-r1 b { font-size: 26px; font-weight: 900; color: #dc2626; line-height: 1.1; }
+  .hs-rk .hs-box { padding: 2px 14px; }
+  .hs-rank li { align-items: center; }
+  .hs-rank .no, .hs-rank li:nth-child(3) .no { background: #f1eff7; color: #3d3a52; }
+  .hs-rank li:nth-child(1) .no { background: #6b7280; color: #fff; } .hs-rank li:nth-child(2) .no { background: #a35f2b; color: #fff; }
+  .hs-more { background: #fff; border: 1px solid #d9d4e8; color: var(--ink); min-height: 48px; }
+  /* 長いカード名・型番は1行で切って「…」にする（1位だけは名前を2行まで） */
+  .hs-rank a { overflow: hidden; }
+  .hs-rank .n, .hs-rank .m, .hs-r1 .m { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .hs-r1 .tx { overflow: hidden; }
+  .hs-r1 .n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* 切り替えタブ：薄紫の丸い枠の中で、選んだ方が白いつまみになる */
+  .hs-tabs { gap: 4px; padding: 4px; border-radius: 999px; background: #e9e5f4; }
+  .hs-tabs button, .hs-tabs.st button:first-child, .hs-tabs.st button:last-child { min-height: 38px; border: 0; border-radius: 999px; background: transparent; color: #5a5670; font-weight: 700; }
+  .hs-tabs button[aria-pressed="true"], .hs-tabs.st button:first-child[aria-pressed="true"], .hs-tabs.st button:last-child[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 900; box-shadow: 0 2px 6px rgba(30,27,46,.12); }
+  @media (min-width: 900px) {
+    .hs { margin-top: 44px; } .hs-h h2 { font-size: 24px; } .hs-h a { font-size: 14px; }
+    .hs-tabs { max-width: 420px; margin-top: 14px; }
+    .hs-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; overflow: visible; margin: 16px 0 0; padding: 0; }
+    .hs-row .hs-up:nth-child(n+6) { display: none; }
+    .hs-up { flex: none; } .hs-up .n { font-size: 13.5px; } .hs-up .p { font-size: 18px; }
+    .hs-rk { display: grid; grid-template-columns: 5fr 7fr; gap: 20px; align-items: stretch; margin-top: 16px; }
+    .hs-rk .hs-box { margin-top: 0; display: flex; flex-direction: column; justify-content: center; padding: 6px 20px; }
+    .hs-rk .hs-more { grid-column: 1 / -1; max-width: 360px; margin-top: 0; }
+    .hs-r1 { padding: 22px; gap: 20px; } .hs-r1 img { width: 150px; } .hs-r1 .n { font-size: 18px; } .hs-r1 b { font-size: 34px; margin-top: auto; }
+    .hs-rank .n { font-size: 15px; } .hs-rank b { font-size: 19px; }
+  }
 </style>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "ローリエ本舗", "url": "https://laurier-shop.com/"}, {"@type": "Store", "name": "ローリエ本舗 AKIHABARA 本店", "url": "https://laurier-shop.com/honten/", "image": "https://laurier-shop.com/img/ogp.jpg", "address": {"@type": "PostalAddress", "postalCode": "101-0021", "addressRegion": "東京都", "addressLocality": "千代田区", "streetAddress": "外神田3-16-13 AKIHABARA KADAN 7F", "addressCountry": "JP"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "13:00", "closes": "20:00"}], "hasMap": "https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97AKIHABARA%20%E5%A4%96%E7%A5%9E%E7%94%B03-16-13", "sameAs": ["https://x.com/laurier_akiba"]}, {"@type": "Store", "name": "ローリエ本舗 AKIHABARA 2号店", "url": "https://laurier-shop.com/akiba2/ua/", "image": "https://laurier-shop.com/img/ogp.jpg", "address": {"@type": "PostalAddress", "postalCode": "101-0021", "addressRegion": "東京都", "addressLocality": "千代田区", "streetAddress": "外神田4-9-2 千住ビル 6F", "addressCountry": "JP"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "13:00", "closes": "20:00"}], "hasMap": "https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97%20AKIHABARA2%E5%8F%B7%E5%BA%97", "sameAs": ["https://x.com/laurier_akiba2"]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "ローリエ本舗", "url": "https://laurier-shop.com/"}, {"@type": "Store", "name": "ローリエ本舗 AKIHABARA 本店", "url": "https://laurier-shop.com/honten/", "image": "https://laurier-shop.com/img/ogp.jpg", "address": {"@type": "PostalAddress", "postalCode": "101-0021", "addressRegion": "東京都", "addressLocality": "千代田区", "streetAddress": "外神田3-16-13 AKIHABARA KADAN 7F", "addressCountry": "JP"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "13:00", "closes": "20:00"}], "hasMap": "https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97AKIHABARA%20%E5%A4%96%E7%A5%9E%E7%94%B03-16-13", "sameAs": ["https://x.com/laurier_akiba"]}, {"@type": "Store", "name": "ローリエ本舗 AKIHABARA 2号店", "url": "https://laurier-shop.com/akiba2/ua/", "image": "https://laurier-shop.com/img/ogp.jpg", "address": {"@type": "PostalAddress", "postalCode": "101-0021", "addressRegion": "東京都", "addressLocality": "千代田区", "streetAddress": "外神田4-9-2 千住ビル 6F", "addressCountry": "JP"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "13:00", "closes": "20:00"}], "hasMap": "https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97%20AKIHABARA2%E5%8F%B7%E5%BA%97", "sameAs": ["https://x.com/laurier_akiba2"]}]}</script>
 <script src="https://analytics.ahrefs.com/analytics.js" data-key="3opGN7K0yjBr6BOqSZqexA" async></script>
 </head>
 <body>
@@ -224,80 +272,71 @@
 
 <div class="lead">
   <h1><small>秋葉原のトレカ販売・買取専門店</small>ローリエ本舗（本店・2号店）の買取表</h1>
-  <p>買取表を見たい店舗を選んでください。どちらも東京メトロ銀座線「末広町駅」から徒歩1分</p>
 </div>
 
+<!-- ===== お知らせ（build.mjs がスプレッドシートから書き込む。無い日は何も出ない） ===== -->
+<div id="homeNotice"></div>
+
+<section class="sel" aria-labelledby="h-sel">
+<div class="hs-h"><h2 id="h-sel">店舗を選ぶ</h2><span class="sel-n">どちらも末広町駅 徒歩1分</span></div>
 <div class="stores">
 <!-- ======================= 本店 ======================= -->
 <section class="store honten" aria-labelledby="h-honten">
-  <div class="photo">
-    <img src="/img/shop-honten.jpg" alt="本店が入っているビルの外観" style="object-position:50% 62%" loading="lazy">
-    <span class="badge" id="h-honten">本店</span>
-    <span class="floor">このビルの7F</span>
+  <div class="st-top">
+    <img class="st-ph" src="/img/shop-honten.jpg" alt="本店が入っているビルの外観" style="object-position:50% 62%" width="92" height="92" loading="lazy">
+    <div class="st-tx">
+      <div class="st-nm"><span class="badge" id="h-honten">本店</span><span class="floor">このビルの7F</span></div>
+      <div class="hours">13:00〜20:00（水曜定休）</div>
+      <div class="tags"><span>ポケカ</span><span>PSA鑑定品</span><span>ユニオンアリーナ</span></div>
+    </div>
   </div>
-  <div class="body">
-    <div class="top">
-      <img src="/img/logo-honten.png" alt="ローリエ本舗 AKIHABARA">
-      <div class="walk">末広町駅<b>徒歩1分</b></div>
-    </div>
-    <div class="tags"><span>ポケカ</span><span>PSA鑑定品</span><span>ユニオンアリーナ</span></div>
-    <div class="hours">営業時間<b>平日・土日・祝日 13:00〜20:00</b></div>
-    <div class="cta">
-      <!-- 買取表ができたら href にURLを入れて、class の soon を消す -->
-      <a class="go" href="/honten/"><i>ポケカ</i>ポケカ・PSA買取表を見る</a>
-      <a class="go" href="/honten/ua/"><i>UA</i>ユニアリ買取表を見る</a>
-      <a class="go satei" href="/satei/?s=honten"><i>査定</i>店頭査定の状況を見る</a>
-      <div class="sub">
-        <button type="button" aria-expanded="false" aria-controls="info-honten">店舗情報<span class="ar"></span></button>
-        <a href="https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97AKIHABARA%20%E5%A4%96%E7%A5%9E%E7%94%B03-16-13" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ea4335" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Googleマップ</a>
-      </div>
-    </div>
-    <div class="info" id="info-honten" hidden>
-      <dl>
-        <dt>住所</dt><dd>〒101-0021 東京都千代田区外神田3-16-13 AKIHABARA KADAN 7F</dd>
-        <dt>営業時間</dt><dd>平日・土日・祝日 13:00〜20:00</dd>
-        <dt>アクセス</dt><dd>東京メトロ銀座線「末広町駅」徒歩1分</dd>
-        <dt>X</dt><dd><a href="https://x.com/laurier_akiba" target="_blank" rel="noopener">@laurier_akiba</a></dd>
-      </dl>
-    </div>
+  <div class="cta">
+    <a class="go" href="/honten/">ポケカ・PSA買取表</a><a class="go" href="/honten/ua/">ユニアリ買取表</a>
+  </div>
+  <div class="sub">
+    <a href="/satei/?s=honten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>査定の状況</a>
+    <button type="button" aria-expanded="false" aria-controls="info-honten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>店舗情報</button>
+    <a href="https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97AKIHABARA%20%E5%A4%96%E7%A5%9E%E7%94%B03-16-13" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>Googleマップ</a>
+  </div>
+  <div class="info" id="info-honten" hidden>
+    <dl>
+      <dt>住所</dt><dd>〒101-0021 東京都千代田区外神田3-16-13 AKIHABARA KADAN 7F</dd>
+      <dt>営業時間</dt><dd>13:00〜20:00（毎週水曜日は定休日）</dd>
+      <dt>アクセス</dt><dd>東京メトロ銀座線「末広町駅」徒歩1分</dd>
+      <dt>X</dt><dd><a href="https://x.com/laurier_akiba" target="_blank" rel="noopener">@laurier_akiba</a></dd>
+    </dl>
   </div>
 </section>
 
 <!-- ======================= 2号店 ======================= -->
 <section class="store nigo" aria-labelledby="h-nigo">
-  <div class="photo">
-    <img src="/img/shop-nigo.jpg" alt="2号店が入っているビルの外観" style="object-position:50% 70%" loading="lazy">
-    <span class="badge" id="h-nigo">2号店</span>
-    <span class="floor">このビルの6F</span>
+  <div class="st-top">
+    <img class="st-ph" src="/img/shop-nigo.jpg" alt="2号店が入っているビルの外観" style="object-position:50% 70%" width="92" height="92" loading="lazy">
+    <div class="st-tx">
+      <div class="st-nm"><span class="badge" id="h-nigo">2号店</span><span class="floor">このビルの6F</span></div>
+      <div class="hours">13:00〜20:00（水曜定休）</div>
+      <div class="tags"><span>ポケカ</span><span>PSA鑑定品</span><span>ユニオンアリーナ</span><span>無料プレイスペース32席</span></div>
+    </div>
   </div>
-  <div class="body">
-    <div class="top">
-      <img src="https://lh3.googleusercontent.com/d/1JBOHLtRleuL3gpA8oEtqXmVEiFSDmZIJ=w600-rw" alt="ローリエ本舗 AKIHABARA 2号店">
-      <div class="walk">末広町駅<b>徒歩1分</b></div>
-    </div>
-    <div class="tags"><span>ポケカ</span><span>PSA鑑定品</span><span>ユニオンアリーナ</span><span>無料プレイスペース32席</span></div>
-    <div class="hours">営業時間<b>平日・土日・祝日 13:00〜20:00</b></div>
-    <div class="cta">
-      <a class="go" href="/akiba2/ua/"><i>UA</i>ユニアリ買取表を見る</a>
-      <a class="go" href="/akiba2/pokeca/"><i>ポケカ</i>ポケカ買取表を見る</a>
-      <a class="go satei" href="/satei/?s=nigo"><i>査定</i>店頭査定の状況を見る</a>
-      <div class="sub">
-        <button type="button" aria-expanded="false" aria-controls="info-nigo">店舗情報<span class="ar"></span></button>
-        <a href="https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97%20AKIHABARA2%E5%8F%B7%E5%BA%97" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ea4335" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Googleマップ</a>
-      </div>
-    </div>
-    <div class="info" id="info-nigo" hidden>
-      <dl>
-        <dt>住所</dt><dd>〒101-0021 東京都千代田区外神田4-9-2 千住ビル 6F</dd>
-        <dt>営業時間</dt><dd>平日・土日・祝日 13:00〜20:00</dd>
-        <dt>アクセス</dt><dd>東京メトロ銀座線「末広町駅」徒歩1分／JR「秋葉原駅」徒歩5分</dd>
-        <dt>X</dt><dd><a href="https://x.com/laurier_akiba2" target="_blank" rel="noopener">@laurier_akiba2</a></dd>
-      </dl>
-    </div>
+  <div class="cta">
+    <a class="go" href="/akiba2/pokeca/">ポケカ・PSA買取表</a><a class="go" href="/akiba2/ua/">ユニアリ買取表</a>
+  </div>
+  <div class="sub">
+    <a href="/satei/?s=nigo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>査定の状況</a>
+    <button type="button" aria-expanded="false" aria-controls="info-nigo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>店舗情報</button>
+    <a href="https://www.google.com/maps/search/?api=1&query=%E3%83%AD%E3%83%BC%E3%83%AA%E3%82%A8%E6%9C%AC%E8%88%97%20AKIHABARA2%E5%8F%B7%E5%BA%97" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>Googleマップ</a>
+  </div>
+  <div class="info" id="info-nigo" hidden>
+    <dl>
+      <dt>住所</dt><dd>〒101-0021 東京都千代田区外神田4-9-2 千住ビル 6F</dd>
+      <dt>営業時間</dt><dd>13:00〜20:00（毎週水曜日は定休日）</dd>
+      <dt>アクセス</dt><dd>東京メトロ銀座線「末広町駅」徒歩1分／JR「秋葉原駅」徒歩5分</dd>
+      <dt>X</dt><dd><a href="https://x.com/laurier_akiba2" target="_blank" rel="noopener">@laurier_akiba2</a></dd>
+    </dl>
   </div>
 </section>
-
 </div>
+</section>
 
 <!-- ===== 値上がりカード・高額買取ランキング・人気の作品（build.mjs が毎日書き込む） ===== -->
 <div id="homeSeo"></div>
@@ -307,9 +346,14 @@
   <div id="repList"></div>
 </section>
 
-<section class="pop" id="pop" hidden>
-  <h2>よく見られている買取表</h2>
-  <div id="popList"></div>
+<section class="bl" aria-labelledby="h-pl">
+  <h2 id="h-pl">買取表を見る</h2>
+  <div class="bl-g">
+    <a class="h" href="/honten/"><small>本店</small>ポケカ・PSA買取表</a>
+    <a class="n" href="/akiba2/pokeca/"><small>2号店</small>ポケカ・PSA買取表</a>
+    <a class="h" href="/honten/ua/"><small>本店</small>ユニアリ買取表</a>
+    <a class="n" href="/akiba2/ua/"><small>2号店</small>ユニアリ買取表</a>
+  </div>
 </section>
 
 
@@ -363,21 +407,10 @@
   });
 </script>
 <script>
-  // よく見られている買取表（各買取表の閲覧数から1時間ごとに集計）
+  // 今週の相場まとめ（最新の週の記事）
   (function () {
-    const SHOPS = [['ua', '2号店 ユニオンアリーナ', '/akiba2/ua/'], ['uahonten', '本店 ユニオンアリーナ', '/honten/ua/'], ['honten', '本店 ポケカ・PSA', '/honten/'], ['pk2', '2号店 ポケカ', '/akiba2/pokeca/']];
     const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const API = 'https://script.google.com/macros/s/AKfycby5e01irfVWEtINsel9rNuPRgflrt7hDsvUJzYQ5eGfjCqyEw182a3sxJFK6WiOc5bN/exec';
-    fetch(API + '?api=related', { cache: 'no-store' }).then(r => r.json()).then(j => {
-      const html = SHOPS.map(([k, label, base]) => {
-        const list = ((j.stores || {})[k] || {}).popular || [];
-        if (!list.length) return '';
-        return `<h3>${label}</h3><ul>` + list.slice(0, 8).map(([id, name]) =>
-          `<li><a href="${base}t/${encodeURIComponent(id)}/">${esc(name || id)}</a></li>`).join('') + '</ul>';
-      }).join('');
-      if (html) { document.getElementById('popList').innerHTML = html; document.getElementById('pop').hidden = false; }
-    }).catch(() => {});
-    // 今週の相場まとめ（最新の週の記事）
     const full = u => { u = String(u || ''); return u[0] === '~' ? 'https://www.unionarena-tcg.com/jp/images/cardlist/card/' + u.slice(1) : u[0] === '@' ? 'https://lh3.googleusercontent.com/d/' + u.slice(1) + '=w80-rw' : u; };
     fetch(API + '?api=souba', { cache: 'no-store' }).then(r => r.json()).then(j => {
       const arts = (j.articles || []);
@@ -404,6 +437,6 @@
 </script>
 <script>trackView('全店TOP', '');
   // 買取表ボタンのクリック数
-  document.querySelectorAll('.go:not(.soon)').forEach(a => a.addEventListener('click', () => trackEvent('select_store', { link: a.getAttribute('href') })));</script>
+  document.querySelectorAll('.go, .bl-g a').forEach(a => a.addEventListener('click', () => trackEvent('select_store', { link: a.getAttribute('href') })));</script>
 </body>
 </html>
