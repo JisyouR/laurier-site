@@ -1013,8 +1013,7 @@ function setupStock(shops, raw) {
     (lost ? `・サイトに無いID ${lost}件` : '') + (raw.miss ? `・masterと結びつかない商品 ${raw.miss}種` : ''));
   // ログイン中のメニューにも入口を足す
   const mf = path.join(OUT, 'menu.js');
-  if (fs.existsSync(mf)) { const m = read(mf), k = "['本店', [[";
-    if (m.includes(k) && !m.includes('/zaiko/')) write(mf, m.replace(k, "['店頭在庫', [['ユニアリ店頭在庫（本店・2号店）', '/zaiko/']]],\n    " + k)); }
+  if (fs.existsSync(mf)) { const m = read(mf); if (m.includes('var ZAIKO = 0;')) write(mf, m.replace('var ZAIKO = 0;', 'var ZAIKO = 1;')); }
 }
 const ZK_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>';
 const ZK_BOX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>';
