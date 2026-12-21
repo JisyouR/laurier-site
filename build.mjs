@@ -2522,16 +2522,24 @@ body { background: #fff; }
 function buildLp(shops, sitemap) {
   const url = '/akihabara/';
   const by = dir => shops.find(s => s.dir === dir);
-  const pk2 = by('akiba2/pokeca/'), ua2 = by('akiba2/ua/'), hon = by('honten/'), s = ua2 || shops[0];
+  const pk2 = by('akiba2/pokeca/'), ua2 = by('akiba2/ua/'), hon = by('honten/'), honUa = by('honten/ua/'), s = ua2 || shops[0];
   if (!s) return;
-  const top = (x, n) => x ? x.list.filter(c => typeof c.price === 'number' && c.price > 0 && c.imageUrl).sort((a, b) => b.price - a.price).slice(0, n) : [];
+  // 同じ名前のカード（APカードなど）ばかり並ばないよう、名前の頭が同じものは1枚だけにする
+  const top = (x, n) => { const seen = new Set(), out = [];
+    for (const c of (x ? x.list : []).filter(c => typeof c.price === 'number' && c.price > 0 && c.imageUrl).sort((a, b) => b.price - a.price)) {
+      const k = String(c.name).replace(/[（(].*$/, '').trim(); if (seen.has(k)) continue; seen.add(k); out.push(c); if (out.length >= n) break; }
+    return out; };
   const nm = c => esc(c.name) + (c.rarity ? '（' + esc(c.rarity) + '）' : '');
-  // 最初の画面の価格は2号店だけ（本店と2号店の価格を同じ画面に並べない）
-  const P = top(pk2, 4), U = top(ua2, 4), mix = [];
-  for (let i = 0; i < 4; i++) { if (P[i]) mix.push([pk2, P[i], 'ポケカ']); if (U[i]) mix.push([ua2, U[i], 'ユニアリ']); }
-  const row = mix.length ? `<div class="lp-row">${mix.map(([x, c, g], i) => `<a href="${cardUrl(x, c)}"><span class="im"><img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" ${i > 2 ? 'loading="lazy" ' : ''}decoding="async"></span><i>${g}</i><span class="n">${nm(c)}</span><small>買取価格</small><b>${esc(yen(c.price))}</b></a>`).join('')}</div><span class="lp-note">今日の買取価格（2号店・${mdj(TODAY)}更新）。価格はカードの状態・在庫状況で変わる場合があります。</span>` : '';
-  const g3 = [[pk2, P[0], 'ポケカ', 'シングル', '/akiba2/pokeca/'], [hon, top(hon, 1)[0], 'PSA10', '本店で強化買取', '/honten/'], [ua2, U[0], 'ユニアリ', '全作品', '/akiba2/ua/']]
-    .map(([x, c, t, d, href]) => `<a href="${href}"><span class="im">${c ? `<img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" loading="lazy" decoding="async">` : ''}</span><b>${t}</b><span>${d}</span></a>`).join('');
+  // 最初の画面の価格は1店舗だけ（本店と2号店の価格を同じ画面に並べない）。ポケカとユニアリの両方がそろう店を使う
+  const pick = [[hon, honUa, '本店'], [pk2, ua2, '2号店']].map(([a, b, st]) => ({ a, b, st, P: top(a, 4), U: top(b, 4) }));
+  const use = pick.find(x => x.P.length && x.U.length) || pick.find(x => x.U.length) || pick[0];
+  const P = use.P, U = use.U, mix = [];
+  for (let i = 0; i < 4; i++) { if (P[i]) mix.push([use.a, P[i], use.a === hon ? 'ポケカ PSA10' : 'ポケカ']); if (U[i]) mix.push([use.b, U[i], 'ユニアリ']); }
+  const row = mix.length ? `<div class="lp-row">${mix.map(([x, c, g], i) => `<a href="${cardUrl(x, c)}"><span class="im"><img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" ${i > 2 ? 'loading="lazy" ' : ''}decoding="async"></span><i>${g}</i><span class="n">${nm(c)}</span><small>買取価格</small><b>${esc(yen(c.price))}</b></a>`).join('')}</div><span class="lp-note">今日の買取価格（${use.st}・${mdj(TODAY)}更新）。価格はカードの状態・在庫状況で変わる場合があります。</span>` : '';
+  const one = x => top(x, 1)[0];
+  const g3 = [[pk2, one(pk2), 'ポケカ', '2号店の買取表', '/akiba2/pokeca/'], [hon, one(hon), 'ポケカ PSA10', '本店で強化買取', '/honten/'], [honUa, one(honUa), 'ユニアリ', '本店の買取表', '/honten/ua/'], [ua2, one(ua2), 'ユニアリ', '2号店の買取表', '/akiba2/ua/']]
+    .filter(([x, c]) => x && c).slice(0, 3)
+    .map(([x, c, t, d, href]) => `<a href="${href}"><span class="im"><img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" loading="lazy" decoding="async"></span><b>${t}</b><span>${d}</span></a>`).join('');
   const pic = (n, alt) => `<picture><source srcset="/img/lp-${n}.webp" type="image/webp"><img src="/img/lp-${n}.jpg" alt="${alt}" loading="lazy" decoding="async"></picture>`;
   const I = { go: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
     list: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>', yen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l5 8 5-8M7 12h10M7 16h10M12 12v8"/></svg>',
@@ -2554,7 +2562,7 @@ ${row}
 <div class="lp-arrow" aria-hidden="true"></div>
 <section class="lp-pts"><h2>ローリエ本舗では、<br>こうしています。</h2>
 <div class="lp-pt" id="lp-list"><i>POINT <b>01</b></i><h3>売る前に、<br><mark>値段がわかる</mark></h3><p>買取表は毎日サイトで更新。売りたいカードの価格を、来店前にスマホで1枚ずつ確かめられます。</p>
-<div class="lp-g3">${g3}</div><span class="lp-note">カードを押すと、その買取表が開きます。ユニアリは<a href="/honten/ua/" style="color:#5b3db3;font-weight:700">本店の買取表</a>もあります。</span></div>
+<div class="lp-g3">${g3}</div><span class="lp-note">カードを押すと、その買取表が開きます。</span></div>
 <div class="lp-pt"><i>POINT <b>02</b></i><h3>ポケカもユニアリも<br><mark>まとめて売れる</mark></h3><p>ポケカのシングル、PSA10、ユニオンアリーナ。本店・2号店のどちらでも査定します（PSA10の強化買取は本店です）。</p></div>
 <div class="lp-pt"><i>POINT <b>03</b></i><h3>秋葉原に<br><mark>実店舗が2つ</mark></h3><div class="lp-duo"><figure>${pic('shop1', 'ローリエ本舗の店内。買取カウンターとショーケース')}<figcaption>店内の様子</figcaption></figure><figure>${pic('shop2', 'ローリエ本舗の店内。ロゴの看板とショーケース')}<figcaption>店内の様子</figcaption></figure></div><p>ネットだけのお店ではありません。販売も大会もやっている、ふだんから人が集まるカードショップです。</p></div>
 <div class="lp-pt"><i>POINT <b>04</b></i><h3>スタッフが<br><mark>1枚ずつ</mark>査定</h3><div class="lp-duo"><figure>${pic('staff1', 'カウンターでカードを1枚ずつ確認するスタッフ')}<figcaption>1枚ずつ確認</figcaption></figure><figure>${pic('staff2', 'PSA10のカードをルーペで確認するスタッフ')}<figcaption>ルーペでチェック</figcaption></figure></div><p>状態を1枚ずつ確かめて、価格をお伝えします。PSA10もルーペで細かくチェック。納得いただけたら、その場で現金でお支払い（高額の場合は振込）。</p></div>
