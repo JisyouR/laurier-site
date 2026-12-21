@@ -2129,15 +2129,57 @@ ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-
   const days = new Map();
   const put = (t, kind, x) => { if (!t) return; const k = dayKey(t); if (k < today || k > limit) return; if (!days.has(k)) days.set(k, []); days.get(k).push([kind, x, ms(t)]); };
   for (const x of rows) { put(x.end, 'e', x); if (phase(x) === 'upcoming') put(x.start, 's', x); }
+  // 同じ日時・同じ種類（締切／開始）・同じ商品は1行にまとめる（店は「ほか◯店」）
+  const clGenres = new Set();
   const dayHtml = [...days.keys()].sort().map(k => {
-    const j = new Date(k + 'T00:00:00Z'), w = j.getUTCDay(), items = days.get(k).sort((a, b) => a[2] - b[2]);
-    return `<div class="lt-day"><div class="dt${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}">${j.getUTCMonth() + 1}/${j.getUTCDate()}<small>${wd[w]}曜日${k === today ? '・今日' : ''}</small></div><ul>${items.map(([kind, x, t]) =>
-      `<li>${thumb(x, 'lt-th')}<div><i class="${kind}">${kind === 'e' ? '締切 ' + fmt(t, true).split(' ')[1] : '受付開始'}</i><a href="${pUrl(x)}">${esc(x.product)}</a><small>${esc(x.shop)}${x.method ? '・' + esc(x.method) : ''}</small></div></li>`).join('')}</ul></div>`;
+    const j = new Date(k + 'T00:00:00Z'), w = j.getUTCDay(), groups = new Map();
+    for (const [kind, x, t] of days.get(k).sort((a, b) => a[2] - b[2])) { const gk = kind + '|' + x.pKey + '|' + t; if (!groups.has(gk)) groups.set(gk, { kind, x, t, shops: [] }); const g = groups.get(gk); if (x.shop && !g.shops.includes(x.shop)) g.shops.push(x.shop); }
+    const rowsHtml = [...groups.values()].map(({ kind, x, t, shops }) => { clGenres.add(x.genre);
+      return `<a class="cl-r" data-g="${esc(x.genre)}" data-t="${t}" href="${pUrl(x)}">${thumb(x, 'cl-th')}<span class="b"><span class="tg"><i class="${kind}">${kind === 'e' ? '締切' : '開始'} ${fmt(t, true).split(' ')[1]}</i><i class="g g-${esc(x.genre)}">${esc(x.genreName)}</i></span><b>${esc(x.product)}</b>` +
+        `<small>${esc(shops[0] || '')}${shops.length > 1 ? ` <u>ほか${shops.length - 1}店</u>` : (x.method ? '・' + esc(x.method) : '')}</small></span><em aria-hidden="true">›</em></a>`; }).join('');
+    return `<section class="cl-day" id="d-${k}" data-d="${k}"><div class="cl-dh"><b class="${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}">${j.getUTCMonth() + 1}/${j.getUTCDate()}（${wd[w]}）</b><span class="rel"></span><small></small></div><div class="cl-box">${rowsHtml}</div></section>`;
   }).join('\n');
+  const CL_CSS = `<style>
+.cl-strip{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 12px;padding:2px 16px;scrollbar-width:none}.cl-strip::-webkit-scrollbar{display:none}
+.cl-strip button{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;border-radius:14px;border:1px solid #e7e3f1;background:#fff;color:#1e1b2e;font-family:inherit;cursor:pointer}
+.cl-strip button span{font-size:11px;font-weight:800}.cl-strip button b{font-size:18px;line-height:1.1}.cl-strip button i{font-style:normal;font-size:10px;font-weight:800;color:#dc2626}
+.cl-strip button.on{background:#1e1b2e;border-color:#1e1b2e;color:#fff}.cl-strip button.on i{color:#ffb4b4}.cl-strip button:disabled{color:#b4b0c4;cursor:default}.cl-strip button:disabled i{color:#b4b0c4}
+.cl-day{margin:0 0 16px;scroll-margin-top:12px}.cl-dh{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}.cl-dh b{font-size:17px;color:#1e1b2e}.cl-dh b.sun{color:#dc2626}.cl-dh b.sat{color:#1f5aa8}
+.cl-dh .rel{font-size:12px;font-weight:800;color:#6b6780}.cl-dh small{margin-left:auto;font-size:12px;color:#6b6780}.cl-day.today .cl-dh b,.cl-day.today .cl-dh .rel{color:#dc2626}
+.cl-box{border-radius:14px;background:#fff;border:1px solid #e7e3f1;overflow:hidden}
+.cl-r{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#1e1b2e;text-decoration:none;border-top:1px solid #f1eff7}.cl-r:first-child{border-top:0}.cl-r.past{opacity:.45}
+.cl-th{flex:none;width:40px;height:56px;border-radius:6px;background:#f1eff7;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:9px;color:#8a849e;text-align:center}.cl-th img{width:100%;height:100%;object-fit:contain;display:block}
+.cl-r .b{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.cl-r .tg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.cl-r i{font-style:normal;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:900;white-space:nowrap}
+.cl-r i.e{background:#fdecec;color:#dc2626}.cl-r i.s{background:#e3f4ec;color:#17694a}.cl-r i.g{background:#f1eff7;color:#6b6780;font-size:10px;font-weight:800}.cl-r i.g-pokemon{background:#fff3d6;color:#8a5a00}.cl-r i.g-onepiece{background:#fdecec;color:#b42318}.cl-r i.g-unionarena{background:#ede9fe;color:#5b3db3}
+.cl-r b{font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.cl-r small{font-size:11.5px;color:#6b6780;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cl-r u{text-decoration:none;font-weight:800;color:#5b3db3}
+.cl-r em{flex:none;font-style:normal;color:#b9b2d0;font-size:18px}
+</style>`;
+  // 「今日」は開いた時点の日付で決める（作り直した日のままにしない）。過ぎた日は隠す
+  const CL_JS = `<script>(function(){var W='日月火水木金土',g='',sel='';
+function key(t){return new Date(t+9*36e5).toISOString().slice(0,10)}
+function run(){var now=Date.now(),today=key(now),any=0,cnt={};
+[].forEach.call(document.querySelectorAll('.cl-day'),function(d){var k=d.getAttribute('data-d'),n=0;
+[].forEach.call(d.querySelectorAll('.cl-r'),function(r){var on=!g||r.getAttribute('data-g')===g;r.style.display=on?'':'none';if(on)n++;r.classList.toggle('past',k===today&&Number(r.getAttribute('data-t'))<now)});
+var diff=Math.round((Date.parse(k+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5);
+d.hidden=diff<0||n===0;d.classList.toggle('today',diff===0);
+d.querySelector('.rel').textContent=diff===0?'今日':diff===1?'明日':diff>1?'あと'+diff+'日':'';d.querySelector('small').textContent=n+'件';
+if(!d.hidden){any++;cnt[k]=n}});
+var e=document.getElementById('clNone');if(e)e.hidden=any>0;
+var st=document.getElementById('clStrip');if(!st)return;var h='';
+for(var i=0;i<14;i++){var t=now+i*864e5,k=key(t),j=new Date(t+9*36e5),n=cnt[k]||0;
+h+='<button type="button" data-k="'+k+'"'+(n?'':' disabled')+((sel||today)===k&&n?' class="on"':'')+'><span>'+(i===0?'今日':W[j.getUTCDay()])+'</span><b>'+j.getUTCDate()+'</b><i>'+(n?n+'件':'－')+'</i></button>'}
+st.innerHTML=h}
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('#clStrip button');
+if(b){sel=b.getAttribute('data-k');var d=document.getElementById('d-'+sel);if(d)d.scrollIntoView({behavior:'smooth',block:'start'});run();return}
+b=ev.target.closest&&ev.target.closest('#clF button');if(b){g=b.getAttribute('data-g');sel='';[].forEach.call(b.parentNode.children,function(x){x.classList.toggle('on',x===b)});run()}});
+run();})();</script>`;
+  const clG = ['pokemon', 'unionarena'].concat([...clGenres].filter(x => x !== 'pokemon' && x !== 'unionarena')).filter(x => clGenres.has(x));
   out('/chusen/calendar/', `トレカ抽選の締切カレンダー【${mdj(TODAY)}更新】｜ポケカ・ワンピース・ユニアリ｜ローリエ本舗`,
     'ポケモンカード・ワンピースカードなどの抽選販売の締切日と受付開始日を、日付ごとにまとめたカレンダーです。', TOP.concat([['締切カレンダー', '/chusen/calendar/']]),
-    `<h1>トレカ抽選の締切カレンダー</h1><p class="lt-lead">今日から45日ぶんの、抽選の締切と受付開始を日付ごとにまとめています（${mdj(TODAY)}更新）。</p>${nav('cal')}
-${dayHtml || '<p class="lt-empty">この期間に締切・受付開始の抽選はありません。</p>'}`, '0.6');
+    `${CL_CSS}<h1>トレカ抽選の締切カレンダー</h1><p class="lt-lead">抽選の締切と受付開始を、日付ごとにまとめています（45日ぶん・${mdj(TODAY)}更新）。</p>${nav('cal')}
+<div class="cl-strip" id="clStrip" aria-label="日付を選ぶ"></div>
+${clG.length > 1 ? `<div class="lt-f" id="clF"><button data-g="" class="on">すべて</button>${clG.map(x => `<button data-g="${esc(x)}">${esc(GENRES[x] || x)}</button>`).join('')}</div>` : ''}
+${dayHtml}<p class="lt-empty" id="clNone"${dayHtml ? ' hidden' : ''}>この期間に締切・受付開始の抽選はありません。</p>${CL_JS}`, '0.6');
   // メディア（/media/）に並べる：新しく載った抽選を1件ずつ。押すと商品ページのその抽選へ
   if (LOTTERY_PUBLIC) {
     const ft = x => Math.min(ms(x.created) || ms(x.start) || 0, now);
