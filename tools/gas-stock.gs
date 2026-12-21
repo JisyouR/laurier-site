@@ -2,17 +2,19 @@
  * 店頭在庫（ユニアリ）をサイトに渡す  …  サイトの GAS（買取表のAPI）に、このファイルを足して使います
  *
  * 【やること】
- *  1. 在庫用のスプレッドシートを新しく作る（★だれとも共有しない。CSVには販売金額・原価が入っているため）
- *     シートの名前を「在庫」にして、POSから出したCSVを A1 から貼る（1行目は見出しのまま）
- *  2. 下の STOCK_SS_ID に、そのスプレッドシートのID（URLの /d/ と /edit の間の文字）を入れる
- *  3. doGet の最初に、次の1行を足す
+ *  1. master のスプレッドシートに「在庫」という名前のシートを足し、POSから出したCSVを A1 から貼る（1行目は見出しのまま）
+ *  2. doGet の最初に、次の1行を足す
  *        if (e && e.parameter && e.parameter.api === 'stock') return stockOutput_();
- *  4. 「デプロイを管理」→ 新しいバージョンでデプロイし直す（URLは今のまま）
+ *  3. 「デプロイを管理」→ 新しいバージョンでデプロイし直す（URLは今のまま）
  *
  * 【サイトに出ていくもの】 masterのID・本店の枚数・2号店の枚数・入庫日 だけ。販売金額・原価・商品名は出しません。
  * 【毎日の作業】 「在庫」シートの中身を、新しいCSVで丸ごと貼り替えるだけ。
+ *
+ * 【注意】 CSVには販売金額と原価の列があります。master のスプレッドシートをリンクで共有している間は、
+ *          「在庫」シートを開いた人にもその列が見えます。見せたくないときは、貼ったあとに stockTrim を実行すると
+ *          販売金額・原価の列だけを消せます（stockTrimAuto を1回実行しておくと、貼るたびに自動で消します）。
  */
-var STOCK_SS_ID = '';                 // ← 在庫用スプレッドシートのID
+var STOCK_SS_ID = '1I0pbSPHgtVZ46-h5TsqPZkIjxqTjiGPi_5p5EKd-HgM';   // 在庫シートのあるスプレッドシート（master と同じ）
 var STOCK_SHEET = '在庫';
 var MASTER_SS_ID = '1I0pbSPHgtVZ46-h5TsqPZkIjxqTjiGPi_5p5EKd-HgM';
 var MASTER_GID = 1450887011;          // master のシート
@@ -95,4 +97,21 @@ function stockWriteMiss() {
   var rows = [['商品名（masterのRecore IDに無いもの）', '枚数']].concat(d.miss);
   sh.getRange(1, 1, rows.length, 2).setValues(rows);
   Logger.log('一致 ' + d.items.length + '種／未一致 ' + d.miss.length + '種');
+}
+
+// 手で実行：「在庫」シートから、販売金額・原価の列だけを消す（サイトの表示には使っていない列）
+function stockTrim() {
+  var sh = SpreadsheetApp.openById(STOCK_SS_ID).getSheetByName(STOCK_SHEET);
+  if (!sh || sh.getLastColumn() < 1) return;
+  var H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  for (var c = H.length - 1; c >= 0; c--) {
+    var t = stockNorm_(H[c]);
+    if (t === '販売金額' || t.indexOf('原価') === 0) sh.deleteColumn(c + 1);
+  }
+}
+// 1回だけ手で実行：シートが書き換わるたびに stockTrim を自動で動かす
+function stockTrimAuto() {
+  var ts = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < ts.length; i++) if (ts[i].getHandlerFunction() === 'stockTrim') ScriptApp.deleteTrigger(ts[i]);
+  ScriptApp.newTrigger('stockTrim').forSpreadsheet(STOCK_SS_ID).onChange().create();
 }
