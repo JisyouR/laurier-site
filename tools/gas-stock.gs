@@ -3,8 +3,8 @@
  *
  * 【やること】
  *  1. master のスプレッドシートに「在庫」という名前のシートを足し、POSから出したCSVを A1 から貼る（1行目は見出しのまま）
- *  2. doGet の最初に、次の1行を足す
- *        if (e && e.parameter && e.parameter.api === 'stock') return stockOutput_();
+ *  2. Code.gs の doGet に、次の1行を足す（「知らない種類は…」の行のすぐ上）
+ *        if (e && e.parameter && e.parameter.api === 'stock') return stockOutput_();   // 店頭在庫
  *  3. 「デプロイを管理」→ 新しいバージョンでデプロイし直す（URLは今のまま）
  *
  * 【サイトに出ていくもの】 masterのID・本店の枚数・2号店の枚数・入庫日 だけ。販売金額・原価・商品名は出しません。
@@ -16,8 +16,6 @@
  */
 var STOCK_SS_ID = '1I0pbSPHgtVZ46-h5TsqPZkIjxqTjiGPi_5p5EKd-HgM';   // 在庫シートのあるスプレッドシート（master と同じ）
 var STOCK_SHEET = '在庫';
-var MASTER_SS_ID = '1I0pbSPHgtVZ46-h5TsqPZkIjxqTjiGPi_5p5EKd-HgM';
-var MASTER_GID = 1450887011;          // master のシート
 var MASTER_RECORE_COL = 15;           // 見出し「Recore ID」が見つからないときに使う列（O列＝15）
 
 function stockNorm_(v) { return String(v == null ? '' : v).replace(/[\s\u3000]+/g, ' ').trim(); }
@@ -29,25 +27,20 @@ function stockDate_(v) {
   return m[1] + '-' + p(m[2]) + '-' + p(m[3]) + 'T' + p(m[4]) + ':' + p(m[5]) + ':' + p(m[6]) + '+09:00';
 }
 
-// master：Recore ID（＝POSの商品名）→ masterID の数字
+// master：Recore ID（＝POSの商品名）→ masterID の数字。列は Code.gs と同じやり方（見出しの名前）で探す
 function stockMaster_() {
-  var ss = SpreadsheetApp.openById(MASTER_SS_ID), sh = null, all = ss.getSheets();
-  for (var i = 0; i < all.length; i++) if (all[i].getSheetId() === MASTER_GID) sh = all[i];
+  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(STOCK_SS_ID);
+  var sh = findSheet_(ss, 'master');
   if (!sh) throw new Error('master のシートが見つかりません');
-  var v = sh.getDataRange().getValues(), hr = -1, cId = -1, cRe = -1;
-  for (var r = 0; r < Math.min(6, v.length) && hr < 0; r++) {
-    for (var c = 0; c < v[r].length; c++) {
-      var t = stockNorm_(v[r][c]).toLowerCase();
-      if (t === 'masterid') { cId = c; hr = r; }
-      if (t === 'recore id' || t === 'recoreid') cRe = c;
-    }
-  }
+  var H = masterHeadMap_(sh), cId = H.col('masterID'), cRe = H.col('Recore ID');
   if (cId < 0) throw new Error('master に「masterID」の列が見つかりません');
   if (cRe < 0) cRe = MASTER_RECORE_COL - 1;
-  var map = {};
-  for (var k = hr + 1; k < v.length; k++) {
-    var name = stockNorm_(v[k][cRe]), id = parseInt(String(v[k][cId]).replace(/\D/g, ''), 10);
-    if (name && id > 0 && !(name in map)) map[name] = id;
+  var first = H.headRow + 1, last = sh.getLastRow(), map = {};
+  if (last < first) return map;
+  var v = sh.getRange(first, 1, last - first + 1, Math.max(H.width, cRe + 1)).getValues();
+  for (var k = 0; k < v.length; k++) {
+    var name = stockNorm_(v[k][cRe]), id = idToApi_(String(v[k][cId]).trim());
+    if (name && typeof id === 'number' && id > 0 && !(name in map)) map[name] = id;
   }
   return map;
 }
@@ -55,7 +48,7 @@ function stockMaster_() {
 // 在庫シートを読んで、カードごとにまとめる
 function stockRead_() {
   if (!STOCK_SS_ID) throw new Error('STOCK_SS_ID が未設定です');
-  var sh = SpreadsheetApp.openById(STOCK_SS_ID).getSheetByName(STOCK_SHEET);
+  var sh = findSheet_(SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(STOCK_SS_ID), STOCK_SHEET);
   if (!sh) throw new Error('「' + STOCK_SHEET + '」シートがありません');
   var v = sh.getDataRange().getValues();
   if (v.length < 2) return { updated: '', items: [], miss: [] };
