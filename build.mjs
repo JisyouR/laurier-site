@@ -2058,7 +2058,13 @@ else if(e<now){t.textContent='受付終了';t.className='lt-st end';a.classList.
 else if(isNaN(e)){t.textContent='受付中'}
 else{d=Math.floor((e-now)/864e5);t.textContent=d<1?'本日締切':'あと'+d+'日';if(d<3)t.className='lt-st soon'}});
 var f=document.getElementById('ltF');if(f)f.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var g=b.getAttribute('data-g');[].forEach.call(f.children,function(x){x.classList.toggle('on',x===b)});
-[].forEach.call(document.querySelectorAll('.lt'),function(a){a.style.display=!g||a.getAttribute('data-g')===g?'':'none'})});})();`;
+[].forEach.call(document.querySelectorAll('.lt'),function(a){a.style.display=!g||a.getAttribute('data-g')===g?'':'none'});
+[['open','受付中の抽選はありません。'],['upcoming','これから始まる抽選はまだありません。'],['closed','']].forEach(function(o){var sc=document.getElementById(o[0]);if(!sc)return;
+var all=sc.querySelectorAll('.lt'),n=0;[].forEach.call(all,function(a){if(a.style.display!=='none')n++});
+var sm=sc.querySelector('h2 small');if(sm)sm.textContent=n+'件';
+var m=sc.querySelector('.lt-fe');if(!m&&all.length){m=document.createElement('p');m.className='lt-empty lt-fe';sc.appendChild(m)}
+if(m){m.textContent=(b.textContent||'')+'の'+o[1];m.hidden=!(g&&n===0&&o[1])}
+sc.hidden=!!(g&&n===0&&!o[1])})});})();`;
   const NOTE = '<p class="lt-note">※ 各店舗が公開している情報をまとめたものです。応募の条件や期間は変わることがあります。必ず応募ページで最新の内容を確認してください。当店（ローリエ本舗）の抽選ではないものも含みます。</p>';
   const nav = on => `<nav class="lt-nav"><a href="/chusen/"${on === 'list' ? ' class="on"' : ''}>抽選一覧</a><a href="/chusen/calendar/"${on === 'cal' ? ' class="on"' : ''}>締切カレンダー</a></nav>`;
   const css = writeSharedCss(s);
