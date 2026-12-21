@@ -276,6 +276,7 @@ async function main() {
   buildMedia(shops.find(x => x.dir === 'akiba2/ua/'), soubaList, sitemap, articles);
   buildStock(shops, sitemap);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
+  buildLp(shops, sitemap);
   buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
   // sitemap.xml
@@ -2439,6 +2440,145 @@ ${body}
   html = html.replace('<main class="rk">', '<main class="rk kt">');
   write(path.join(OUT, url, 'index.html'), html);
   sitemap.push([url, TODAY, 'monthly', '0.8']);
+}
+
+// ---------- LP /akihabara/（検索から来た人向け。売る前に値段がわかる、秋葉原のカードショップ）。サイトの上のメニュー・下のタブは出さない ----------
+const LP_CSS = `<style>
+body { background: #fff; }
+.lp { max-width: 520px; margin: 0 auto; color: #1e1b2e; background: #fff; font-size: 14px; line-height: 1.85; }
+.lp a { text-decoration: none; }
+.lp h1, .lp h2, .lp h3, .lp p { margin: 0; }
+.lp-top { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid #eee9f7; }
+.lp-top img { height: 36px; width: auto; display: block; }
+.lp-top span { font-size: 11px; font-weight: 700; color: #3d3a52; text-align: right; line-height: 1.5; }
+.lp-fv { background: #f6f4fb; }
+.lp-fv .ph { position: relative; }
+.lp-fv .ph img { width: 100%; height: 240px; object-fit: cover; object-position: 60% 40%; display: block; }
+.lp-fv .ph span { position: absolute; left: 14px; bottom: -14px; padding: 6px 14px; background: #5b3db3; color: #fff; font-size: 13px; font-weight: 900; border-radius: 4px; }
+.lp-fv .in { padding: 34px 18px 30px; display: flex; flex-direction: column; gap: 16px; }
+.lp-fv small { font-size: 12.5px; font-weight: 700; color: #6b6780; }
+.lp-fv h1 { font-size: 28px; font-weight: 900; line-height: 1.45; margin-top: 4px; }
+.lp-fv p { color: #3d3a52; }
+.lp-row { display: flex; gap: 10px; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; } .lp-row::-webkit-scrollbar { display: none; }
+.lp-row a { flex: none; width: 118px; background: #fff; border-radius: 14px; border: 1px solid #e7e3f1; padding: 8px; display: flex; flex-direction: column; gap: 5px; color: #1e1b2e; }
+.lp-row .im { aspect-ratio: 5 / 7; border-radius: 7px; background: #ede8f8; overflow: hidden; } .lp-row .im img { width: 100%; height: 100%; object-fit: contain; display: block; font-size: 0; }
+.lp-row .n { font-size: 11.5px; font-weight: 700; line-height: 1.35; height: 31px; overflow: hidden; }
+.lp-row i { font-style: normal; align-self: flex-start; padding: 1px 7px; border-radius: 6px; background: #f1ecfa; color: #5b3db3; font-size: 10px; font-weight: 900; }
+.lp-row small { font-size: 9.5px; color: #6b6780; line-height: 1; } .lp-row b { font-size: 16px; color: #dc2626; line-height: 1; }
+.lp-note { font-size: 11.5px; color: #6b6780; line-height: 1.6; }
+.lp-btn { height: 56px; border-radius: 12px; background: #5b3db3; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16.5px; font-weight: 900; }
+.lp-btn.o { height: 52px; background: #fff; border: 1.5px solid #5b3db3; color: #5b3db3; font-size: 15px; }
+.lp-btn svg, .lp-fact svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.lp-fact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #fff; border: 1px solid #dad5e8; border-radius: 12px; }
+.lp-fact div { padding: 11px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; line-height: 1.35; border-left: 1px solid #dad5e8; } .lp-fact div:first-child { border-left: 0; }
+.lp-fact svg { color: #5b3db3; } .lp-fact b { font-size: 13.5px; font-weight: 900; } .lp-fact span { font-size: 10.5px; color: #6b6780; }
+.lp-ad { background: #fff; border: 1px solid #dad5e8; border-radius: 12px; padding: 2px 14px; }
+.lp-ad div { display: flex; gap: 10px; align-items: baseline; padding: 9px 0; font-size: 12.5px; border-top: 1px solid #e7e3f1; } .lp-ad div:first-child { border-top: 0; }
+.lp-ad b { width: 44px; flex: none; color: #6d4aa6; } .lp-ad div + div b { color: #1f5aa8; } .lp-ad span { color: #3d3a52; }
+.lp-sec { padding: 34px 18px; display: flex; flex-direction: column; gap: 14px; }
+.lp-sec.soft { background: #f6f4fb; }
+.lp-sec > h2 { text-align: center; font-size: 24px; font-weight: 900; line-height: 1.45; }
+.lp mark { background: linear-gradient(transparent 62%, #e6defa 62%); color: inherit; padding: 0 2px; }
+.lp-w { background: #fff; border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.6; box-shadow: 0 4px 12px rgba(20,40,90,.06); }
+.lp-w::before { content: "✓"; flex: none; width: 28px; height: 28px; border-radius: 8px; background: #5b3db3; color: #fff; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.lp-arrow { display: flex; justify-content: center; } .lp-arrow::before { content: ""; border-left: 36px solid transparent; border-right: 36px solid transparent; border-top: 26px solid #f6f4fb; }
+.lp-pts { padding: 14px 18px 38px; display: flex; flex-direction: column; gap: 30px; }
+.lp-pts > h2 { text-align: center; font-size: 24px; font-weight: 900; line-height: 1.5; }
+.lp-pt { position: relative; border-radius: 20px; border: 3px solid #1e1b2e; background: #fff; padding: 30px 16px 18px; box-shadow: 6px 6px 0 #5b3db3; display: flex; flex-direction: column; gap: 12px; }
+.lp-pt > i { position: absolute; left: 14px; top: -16px; padding: 4px 14px; border-radius: 999px; background: #5b3db3; color: #fff; font-style: normal; font-size: 14px; font-weight: 900; letter-spacing: .08em; } .lp-pt > i b { font-size: 20px; }
+.lp-pt h3 { font-size: 24px; font-weight: 900; line-height: 1.45; }
+.lp-pt p { color: #3d3a52; } .lp-pt > a { font-size: 14px; font-weight: 900; color: #5b3db3; }
+.lp-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lp-g3 a { display: flex; flex-direction: column; align-items: center; gap: 5px; color: #1e1b2e; text-align: center; }
+.lp-g3 .im { width: 100%; aspect-ratio: 5 / 7; border-radius: 7px; background: #ede8f8; overflow: hidden; border: 3px solid #fff; box-shadow: 0 6px 14px rgba(20,12,60,.22); box-sizing: border-box; } .lp-g3 img { width: 100%; height: 100%; object-fit: contain; display: block; font-size: 0; }
+.lp-g3 b { font-size: 13.5px; font-weight: 900; } .lp-g3 span { font-size: 10.5px; color: #6b6780; line-height: 1.4; }
+.lp-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 2px 6px; }
+.lp-duo figure { margin: 0; background: #fff; padding: 5px 5px 4px; border-radius: 10px; box-shadow: 0 10px 24px rgba(30,20,80,.22); transform: rotate(-2deg); } .lp-duo figure + figure { transform: rotate(2deg); }
+.lp-duo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; border-radius: 6px; } .lp-duo figcaption { text-align: center; font-size: 10.5px; font-weight: 700; color: #3d3a52; padding-top: 3px; }
+.lp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lp-two a { background: #fff; border-radius: 16px; overflow: hidden; color: #1e1b2e; box-shadow: 0 6px 16px rgba(20,40,90,.08); display: flex; flex-direction: column; }
+.lp-two img, .lp-two .ic { width: 100%; height: 100px; object-fit: cover; object-position: 50% 60%; display: block; } .lp-two .ic { background: #5b3db3; color: #fff; display: flex; align-items: center; justify-content: center; } .lp-two .ic svg { width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lp-two div { padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 4px; } .lp-two b { font-size: 16px; font-weight: 900; } .lp-two span { font-size: 12px; line-height: 1.65; color: #3d3a52; } .lp-two em { font-style: normal; font-size: 12.5px; font-weight: 900; color: #5b3db3; margin-top: 2px; }
+.lp-trust { background: #2f2452; color: #fff; }
+.lp-trust > div { border-radius: 18px; background: #fff; color: #1e1b2e; padding: 6px 16px; }
+.lp-trust p { position: relative; padding: 13px 0 13px 38px; border-top: 1px solid #f1eff7; font-size: 12px; color: #6b6780; line-height: 1.6; } .lp-trust p:first-child { border-top: 0; }
+.lp-trust p::before { content: "✓"; position: absolute; left: 0; top: 14px; width: 26px; height: 26px; border-radius: 999px; background: #5b3db3; color: #fff; font-weight: 900; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.lp-trust p b { display: block; font-size: 15.5px; font-weight: 900; color: #1e1b2e; }
+.lp-st { border-radius: 14px; background: #fff; border: 1.5px solid #1e1b2e; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.lp-st > b { flex: none; width: 44px; height: 44px; border-radius: 999px; background: #5b3db3; color: #fff; font-size: 20px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.lp-st span { font-size: 12px; color: #6b6780; display: block; line-height: 1.5; } .lp-st span b { display: block; font-size: 16px; font-weight: 900; color: #1e1b2e; }
+.lp-shop { border-radius: 16px; background: #fff; border: 1px solid #e7e3f1; overflow: hidden; }
+.lp-shop .a { display: flex; gap: 12px; padding: 12px; } .lp-shop .a img { width: 92px; height: 92px; object-fit: cover; border-radius: 10px; flex: none; }
+.lp-shop .a div { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .lp-shop i { font-style: normal; align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #6d4aa6; color: #fff; font-size: 11px; font-weight: 900; } .lp-shop.n i { background: #1f5aa8; }
+.lp-shop .a b { font-size: 15px; } .lp-shop .a span { font-size: 12px; line-height: 1.55; color: #3d3a52; } .lp-shop .a small { font-size: 12px; color: #6b6780; }
+.lp-shop .b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid #f1eff7; } .lp-shop .b a { height: 46px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #6d4aa6; } .lp-shop.n .b a { color: #1f5aa8; } .lp-shop .b a + a { border-left: 1px solid #f1eff7; }
+.lp-faq { border-radius: 16px; border: 1px solid #e7e3f1; overflow: hidden; background: #fff; }
+.lp-faq details { border-top: 1px solid #f1eff7; } .lp-faq details:first-child { border-top: 0; }
+.lp-faq summary { list-style: none; cursor: pointer; padding: 14px 16px; font-size: 14px; font-weight: 900; line-height: 1.5; display: flex; gap: 8px; } .lp-faq summary::-webkit-details-marker { display: none; } .lp-faq summary::before { content: "Q."; color: #5b3db3; }
+.lp-faq p { margin: 0 16px 14px; font-size: 13px; line-height: 1.75; color: #3d3a52; background: #faf8ff; border-radius: 10px; padding: 10px 12px; }
+.lp-end { background: #2f2452; color: #fff; padding: 36px 18px 38px; display: flex; flex-direction: column; gap: 12px; text-align: center; } .lp-end h2 { font-size: 27px; font-weight: 900; line-height: 1.45; margin-bottom: 6px; } .lp-end .lp-btn { background: #fff; color: #5b3db3; } .lp-end .lp-btn.o { background: transparent; border-color: #fff; color: #fff; }
+.lp-foot { padding: 18px 16px 22px; background: #1e1b2e; color: #b9b5cc; font-size: 11.5px; line-height: 1.8; text-align: center; } .lp-foot a { color: #b9b5cc; text-decoration: underline; }
+</style>`;
+function buildLp(shops, sitemap) {
+  const url = '/akihabara/';
+  const by = dir => shops.find(s => s.dir === dir);
+  const pk2 = by('akiba2/pokeca/'), ua2 = by('akiba2/ua/'), hon = by('honten/'), s = ua2 || shops[0];
+  if (!s) return;
+  const top = (x, n) => x ? x.list.filter(c => typeof c.price === 'number' && c.price > 0 && c.imageUrl).sort((a, b) => b.price - a.price).slice(0, n) : [];
+  const nm = c => esc(c.name) + (c.rarity ? '（' + esc(c.rarity) + '）' : '');
+  // 最初の画面の価格は2号店だけ（本店と2号店の価格を同じ画面に並べない）
+  const P = top(pk2, 4), U = top(ua2, 4), mix = [];
+  for (let i = 0; i < 4; i++) { if (P[i]) mix.push([pk2, P[i], 'ポケカ']); if (U[i]) mix.push([ua2, U[i], 'ユニアリ']); }
+  const row = mix.length ? `<div class="lp-row">${mix.map(([x, c, g], i) => `<a href="${cardUrl(x, c)}"><span class="im"><img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" ${i > 2 ? 'loading="lazy" ' : ''}decoding="async"></span><i>${g}</i><span class="n">${nm(c)}</span><small>買取価格</small><b>${esc(yen(c.price))}</b></a>`).join('')}</div><span class="lp-note">今日の買取価格（2号店・${mdj(TODAY)}更新）。価格はカードの状態・在庫状況で変わる場合があります。</span>` : '';
+  const g3 = [[pk2, P[0], 'ポケカ', 'シングル', '/akiba2/pokeca/'], [hon, top(hon, 1)[0], 'PSA10', '本店で強化買取', '/honten/'], [ua2, U[0], 'ユニアリ', '全作品', '/akiba2/ua/']]
+    .map(([x, c, t, d, href]) => `<a href="${href}"><span class="im">${c ? `<img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" loading="lazy" decoding="async">` : ''}</span><b>${t}</b><span>${d}</span></a>`).join('');
+  const pic = (n, alt) => `<picture><source srcset="/img/lp-${n}.webp" type="image/webp"><img src="/img/lp-${n}.jpg" alt="${alt}" loading="lazy" decoding="async"></picture>`;
+  const I = { go: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+    list: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>', yen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l5 8 5-8M7 12h10M7 16h10M12 12v8"/></svg>',
+    tro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/></svg>' };
+  const faqs = KAITORI_FAQ.filter(([q]) => /予約|本人確認|未成年|受け取り方|どちらの店舗/.test(q));
+  const shop = (t, cls, img, tag, list) => `<div class="lp-shop${cls}"><div class="a"><img src="/img/${img}" alt="${tag}が入っているビルの外観" width="92" height="92" loading="lazy"><div><i>${tag}</i><b>${esc(t.name)}</b><span>${esc(t.addr)}</span><small>13:00〜20:00（水曜定休）</small></div></div><div class="b"><a href="${cls ? MAP_URL.n : MAP_URL.h}" target="_blank" rel="noopener">地図・行き方</a><a href="${list}">この店の買取表</a></div></div>`;
+  const body = `${LP_CSS}
+<div class="lp">
+<header class="lp-top"><a href="/"><img src="/img/logo-honten.png" alt="ローリエ本舗 AKIHABARA" width="296" height="100"></a><span>13:00〜20:00<br>水曜定休・予約不要</span></header>
+<section class="lp-fv"><div class="ph"><picture><source srcset="/img/lp-shop2.webp" type="image/webp"><img src="/img/lp-shop2.jpg" alt="ローリエ本舗の店内。ショーケースにカードが並んでいる" width="1000" height="750"></picture><span>秋葉原に2店舗のカードショップ</span></div>
+<div class="in"><div><small>ローリエ本舗 AKIHABARA｜ポケカ・ユニアリ</small><h1>売る前に、値段がわかる。<br>秋葉原のカードショップ。</h1></div>
+<p>買取価格は毎日サイトで公開しています。販売も、2号店では大会も。13:00〜20:00（水曜定休）、予約なしでどうぞ。</p>
+${row}
+<a class="lp-btn" href="#lp-list">今日の買取表を見る${I.go}</a><a class="lp-btn o" href="#lp-access">${I.pin}お店の場所・行き方</a>
+<div class="lp-fact"><div>${I.list}<b>買取表</b><span>毎日更新</span></div><div>${I.pin}<b>秋葉原に2店舗</b><span>本店・2号店</span></div><div>${I.yen}<b>その場で現金</b><span>予約不要</span></div></div>
+<div class="lp-ad"><div><b>本店</b><span>${esc(STORES[0].street)}</span></div><div><b>2号店</b><span>${esc(STORES[1].street)}</span></div></div>
+</div></section>
+<section class="lp-sec soft"><h2>カードを売るとき、<br><mark>こんな不安、ありませんか？</mark></h2>
+<div class="lp-w"><span>行ってみないと、<b>いくらになるか分からない</b></span></div><div class="lp-w"><span><b>どんなお店か分からなくて</b>、持っていくのが不安</span></div><div class="lp-w"><span>大事なカードを<b>ちゃんと見てもらえるか</b>心配</span></div></section>
+<div class="lp-arrow" aria-hidden="true"></div>
+<section class="lp-pts"><h2>ローリエ本舗では、<br>こうしています。</h2>
+<div class="lp-pt" id="lp-list"><i>POINT <b>01</b></i><h3>売る前に、<br><mark>値段がわかる</mark></h3><p>買取表は毎日サイトで更新。売りたいカードの価格を、来店前にスマホで1枚ずつ確かめられます。</p>
+<div class="lp-g3">${g3}</div><span class="lp-note">カードを押すと、その買取表が開きます。ユニアリは<a href="/honten/ua/" style="color:#5b3db3;font-weight:700">本店の買取表</a>もあります。</span></div>
+<div class="lp-pt"><i>POINT <b>02</b></i><h3>ポケカもユニアリも<br><mark>まとめて売れる</mark></h3><p>ポケカのシングル、PSA10、ユニオンアリーナ。本店・2号店のどちらでも査定します（PSA10の強化買取は本店です）。</p></div>
+<div class="lp-pt"><i>POINT <b>03</b></i><h3>秋葉原に<br><mark>実店舗が2つ</mark></h3><div class="lp-duo"><figure>${pic('shop1', 'ローリエ本舗の店内。買取カウンターとショーケース')}<figcaption>店内の様子</figcaption></figure><figure>${pic('shop2', 'ローリエ本舗の店内。ロゴの看板とショーケース')}<figcaption>店内の様子</figcaption></figure></div><p>ネットだけのお店ではありません。販売も大会もやっている、ふだんから人が集まるカードショップです。</p></div>
+<div class="lp-pt"><i>POINT <b>04</b></i><h3>スタッフが<br><mark>1枚ずつ</mark>査定</h3><div class="lp-duo"><figure>${pic('staff1', 'カウンターでカードを1枚ずつ確認するスタッフ')}<figcaption>1枚ずつ確認</figcaption></figure><figure>${pic('staff2', 'PSA10のカードをルーペで確認するスタッフ')}<figcaption>ルーペでチェック</figcaption></figure></div><p>状態を1枚ずつ確かめて、価格をお伝えします。PSA10もルーペで細かくチェック。納得いただけたら、その場で現金でお支払い（高額の場合は振込）。</p></div>
+</section>
+<section class="lp-sec soft"><h2>買取だけじゃない、<br><mark>カードショップ</mark>です</h2><div class="lp-two">
+<a href="${STOCK ? '/zaiko/' : '#lp-access'}">${pic('shop1', 'ショーケースが並ぶ店内')}<div><b>店頭でカードを販売</b><span>ショーケースで販売中。${STOCK ? 'ユニアリの在庫はサイトでも見られます。' : 'お店でご覧ください。'}</span><em>${STOCK ? '店頭在庫を見る' : 'お店の場所'} ›</em></div></a>
+<a href="https://x.com/${STORES[1].x}" target="_blank" rel="noopener"><span class="ic">${I.tro}</span><div><b>2号店では大会も</b><span>対戦できる大会を2号店で開いています。</span><em>2号店のXを見る ›</em></div></a></div></section>
+<section class="lp-sec lp-trust"><h2>はじめてでも<br>安心して売れる理由</h2><div>
+<p><b>秋葉原に実店舗が2つ</b>本店・2号店。どちらも13:00〜20:00（水曜定休）</p><p><b>古物商許可を受けたお店</b>${esc(COMPANY.license)}</p><p><b>運営会社がはっきりしている</b>${esc(COMPANY.name)}</p><p><b>買取価格をぜんぶ公開</b>その日の価格をサイトで誰でも確認できます</p><p><b>未成年の方の買取もルールどおりに</b>保護者の同意書を確認しています</p></div></section>
+<section class="lp-sec"><h2>買取は<mark>かんたん4ステップ</mark></h2>
+<div class="lp-st"><b>1</b><span><b>買取表で価格をチェック</b>スマホでそのまま見られます</span></div><div class="lp-st"><b>2</b><span><b>お店に持ち込む</b>予約不要。本人確認書類をお持ちください</span></div><div class="lp-st"><b>3</b><span><b>その場で査定</b>状態を見て、価格をお伝えします</span></div><div class="lp-st"><b>4</b><span><b>現金でお受け取り</b>高額の場合は振込でお支払い</span></div>
+<a href="/kaitori/" style="text-align:center;font-size:13px;font-weight:700;color:#5b3db3">必要なもの・未成年の方の同意書について ›</a></section>
+<section class="lp-sec soft" id="lp-access"><h2>お店は秋葉原に2つ</h2>${shop(STORES[0], '', 'shop-honten.jpg', '本店', '/honten/')}${shop(STORES[1], ' n', 'shop-nigo.jpg', '2号店', '/akiba2/ua/')}</section>
+<section class="lp-sec"><h2>よくある質問</h2><div class="lp-faq">${faqs.map(([q, a], i) => `<details${i === 0 ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>
+<section class="lp-end"><h2>秋葉原に来たら、<br>ローリエ本舗へ。</h2><a class="lp-btn" href="#lp-list">今日の買取表を見る${I.go}</a><a class="lp-btn o" href="#lp-access">${I.pin}お店の場所・行き方</a></section>
+<footer class="lp-foot">運営：${esc(COMPANY.name)}<br>古物商許可 ${esc(COMPANY.license)}<br><a href="/">ローリエ本舗 トップページ</a>　<a href="/about/">運営者情報</a></footer>
+</div>`;
+  const crumbs = [['TOP', '/'], ['秋葉原のカードショップ ローリエ本舗', url]];
+  const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
+  const head = cardHead(s.tpl, { title: `秋葉原のカードショップ ローリエ本舗｜ポケカ・PSA10・ユニアリの買取価格を毎日公開【2店舗】`,
+    desc: '秋葉原に2店舗のカードショップ「ローリエ本舗」。ポケカ・PSA10・ユニオンアリーナの買取価格を毎日サイトで公開。予約不要、スタッフが1枚ずつ査定し、その場で現金でお支払い。販売・大会（2号店）もあります。13:00〜20:00、水曜定休。',
+    url, image: ORIGIN + '/img/ogp.jpg', cssPath: writeSharedCss(s), ld });
+  write(path.join(OUT, url, 'index.html'), `${head}\n<body>\n${body}\n<script>try { gtag('event', 'page_view', { page_title: document.title, page_location: location.href, page_kind: 'LP' }); } catch (e) {}</script>\n</body>\n</html>\n`);
+  sitemap.push([url, TODAY, 'daily', '0.9']);
 }
 
 // ---------- ユニアリ郵送買取 /yuso/（本文は tools/yuso-body.html）。カードを選ぶと金額の目安→XのDMで申し込み ----------
