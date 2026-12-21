@@ -26,6 +26,7 @@ const NOW = new Date();
 const TODAY = new Date(NOW.getTime() + 9 * 3600e3).toISOString().slice(0, 10); // 日本時間の今日
 
 // ---------- 小道具 ----------
+import { mediaRender, mediaToc, mediaImg, mediaUrl, MEDIA_CSS } from './netlify/lib/media-render.mjs';
 const read = p => fs.readFileSync(p, 'utf8');
 function write(p, s) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); }
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -268,7 +269,9 @@ async function main() {
   buildAccount(shops.find(x => x.dir === 'akiba2/ua/'));
   buildAdmin();
   await buildLottery(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
-  buildMedia(shops.find(x => x.dir === 'akiba2/ua/'), soubaList, sitemap);
+  const articles = await getArticles();
+  buildArticles(shops.find(x => x.dir === 'akiba2/ua/'), shops, articles, sitemap);
+  buildMedia(shops.find(x => x.dir === 'akiba2/ua/'), soubaList, sitemap, articles);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
@@ -954,7 +957,65 @@ async function getNotice() {
 }
 
 // ---------- メディア（/media/）。記事ができるまでは「準備中」。検索にもサイトマップにも出さない ----------
-function buildMedia(s, souba, sitemap) {
+// ---------- 自分で書いた記事（管理画面の「記事」で書く。/media/<番号>/ ） ----------
+const artPath = a => '/media/' + Number(a.id) + '/';
+// 公開中の記事を読む。本番サイトの /api/media から（下書き・予約は入っていない）。読めないときは記事なしで作る
+async function getArticles() {
+  try {
+    let j;
+    if (FIXTURE_DIR) { const f = path.join(FIXTURE_DIR, 'media.json'); if (!fs.existsSync(f)) return []; j = JSON.parse(read(f)); }
+    else {
+      const r = await fetch(ORIGIN + '/api/media', { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json' } });
+      if (!r.ok) { console.log('  記事：読めませんでした（HTTP ' + r.status + '）。記事なしで作ります'); return []; }
+      j = await r.json();
+    }
+    const list = (j.articles || []).filter(a => a && a.id && a.title && a.publish_at && Array.isArray(a.body));
+    console.log('  記事：' + list.length + '件');
+    return list;
+  } catch (e) { console.log('  記事：読めませんでした（' + e.message + '）。記事なしで作ります'); return []; }
+}
+function buildArticles(s, shops, articles, sitemap) {
+  if (!s || !articles.length) return;
+  const css = writeSharedCss(s);
+  // 「カードの価格」ブロック：カードのページのURLから、今の買取価格を入れる
+  const card = u => {
+    const m = String(u || '').replace(/^https?:\/\/[^/]+/, '').match(/^\/((?:honten|akiba2)\/(?:ua\/|pokeca\/)?)c\/([^/?#]+)/);
+    const sh = m && shops.find(x => x.dir === m[1]), c = sh && sh.byKey && sh.byKey.get(m[2]);
+    if (!c) return null;
+    return { name: c.name + (c.rarity ? '（' + c.rarity + '）' : ''), title: c.title && c.title.name, price: fmtPrice(c.price) || '店頭で査定します', img: c.imageUrl ? small(c.imageUrl, 240) : '', url: cardUrl(sh, c) };
+  };
+  const REL = { 'honten/': ['本店 ポケカ・PSA買取表を見る', 'h'], 'honten/ua/': ['本店 ユニアリ買取表を見る', 'h'], 'akiba2/ua/': ['2号店 ユニアリ買取表を見る', 'n'], 'akiba2/pokeca/': ['2号店 ポケカ買取表を見る', 'n'] };
+  const CSS = `<style>${MEDIA_CSS}
+.ar{max-width:720px;margin:0 auto}.ar-hd{margin:6px 0 14px}.ar-hd p{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12px;color:#6b6780}.ar-cat{padding:2px 9px;border-radius:6px;background:#ede9fe;color:#5b3db3;font-size:11px;font-weight:bold}
+.ar-hd h1{font-size:21px;font-weight:900;line-height:1.5;margin:0;color:#1e1b2e}.ar-hero{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:#e4e0ee;margin-bottom:14px}
+.ar-toc{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:12px 14px;margin-bottom:16px}.ar-toc b{display:block;font-size:13px;margin-bottom:6px}.ar-toc ol{margin:0;padding-left:1.4em;font-size:13px;line-height:1.9}.ar-toc a{color:#5b3db3;font-weight:bold;text-decoration:none}
+.ar-rel{background:#fff;border-radius:18px;padding:16px;margin-top:22px;box-shadow:0 6px 20px rgba(91,61,179,.10)}.ar-rel h2{font-size:16px;margin:0 0 10px}.ar-rel a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;color:#fff;font-size:15px;font-weight:900;text-decoration:none}.ar-rel a.h{background:linear-gradient(135deg,#5b3db3,#8b6fe0)}.ar-rel a.n{background:linear-gradient(135deg,#2f63b8,#4a82d0)}
+.ar-more{margin-top:24px}.ar-more h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;margin:0 0 10px}.ar-more h2 a{font-size:13px;color:#5b3db3;text-decoration:none}
+.ar-o{display:flex;gap:12px;padding:10px;border-radius:14px;background:#fff;border:1px solid #e7e3f1;color:#1e1b2e;text-decoration:none;margin-bottom:8px}.ar-o img,.ar-o i{flex:none;width:96px;height:56px;border-radius:8px;object-fit:cover;background:#e4e0ee}.ar-o b{display:block;font-size:13px;line-height:1.45}.ar-o small{font-size:11px;color:#6b6780}
+</style>`;
+  const jd = t => { const j = new Date(new Date(t).getTime() + 9 * 3600e3); return `${j.getUTCFullYear()}/${j.getUTCMonth() + 1}/${j.getUTCDate()}`; };
+  for (const a of articles) {
+    const url = artPath(a), toc = mediaToc(a.body), hero = mediaImg(a.thumb, 1200);
+    const crumbs = [['TOP', '/'], ['速報', '/media/'], [a.title, url]];
+    const others = articles.filter(o => o !== a).slice(0, 3);
+    const rel = REL[a.related];
+    const desc = a.summary || (a.body.find(b => b.t === 'p' && b.x) || {}).x || a.title;
+    const body = CSS + `<article class="ar"><header class="ar-hd"><p>${a.category ? `<span class="ar-cat">${esc(a.category)}</span>` : ''}<time datetime="${esc(a.publish_at)}">${jd(a.publish_at)} 公開</time>${a.updated_at && jd(a.updated_at) !== jd(a.publish_at) && new Date(a.updated_at) > new Date(a.publish_at) ? `<span>（${jd(a.updated_at)} 更新）</span>` : ''}</p><h1>${esc(a.title)}</h1></header>
+${hero ? `<img class="ar-hero" src="${esc(hero)}" alt="" width="1200" height="675" decoding="async" onerror="this.remove()">` : ''}
+${toc.length > 1 ? `<nav class="ar-toc" aria-label="目次"><b>目次</b><ol>${toc.map((t, i) => `<li><a href="#s${i + 1}">${esc(t)}</a></li>`).join('')}</ol></nav>` : ''}
+<div class="ar-body">${mediaRender(a.body, { card })}</div>
+${rel ? `<section class="ar-rel"><h2>買取価格をチェック</h2><a class="${rel[1]}" href="/${a.related}">${rel[0]}</a></section>` : ''}
+${others.length ? `<section class="ar-more"><h2>ほかの記事<a href="/media/">速報の一覧 ›</a></h2>${others.map(o => `<a class="ar-o" href="${artPath(o)}">${mediaImg(o.thumb, 240) ? `<img src="${esc(mediaImg(o.thumb, 240))}" alt="" loading="lazy" decoding="async">` : '<i></i>'}<span><b>${esc(o.title)}</b><small>${jd(o.publish_at)}</small></span></a>`).join('')}</section>` : ''}
+</article>`;
+    const ld = [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, datePublished: a.publish_at, dateModified: a.updated_at || a.publish_at,
+      ...(hero ? { image: [hero] } : {}), author: { '@type': 'Organization', name: 'ローリエ本舗' }, publisher: { '@type': 'Organization', name: 'ローリエ本舗' }, mainEntityOfPage: ORIGIN + url }];
+    write(path.join(OUT, url, 'index.html'), rankShell(s, css, { title: `${a.title}｜ローリエ本舗`, desc: String(desc).replace(/\s+/g, ' ').slice(0, 120), url, image: hero || undefined, ld, crumbs, body }));
+    if (sitemap) sitemap.push([url, String(a.updated_at || a.publish_at).slice(0, 10), 'weekly', '0.6']);
+  }
+  console.log('  記事ページ：' + articles.length + '件');
+}
+
+function buildMedia(s, souba, sitemap, articles = []) {
   if (!s) return;
   const url = '/media/', wd = '日月火水木金土';
   const crumbs = [['TOP', '/'], ['速報', url]];
@@ -964,6 +1025,8 @@ function buildMedia(s, souba, sitemap) {
   tops.splice(2);
   const items = LOT_FEED.concat(arts.filter(a => !tops.includes(a)).slice(0, 12).map(a => ({ t: new Date(a.published + 'T00:00:00+09:00').getTime(), html:
     `<a class="md-it" data-k="souba" href="${artUrl(a.id)}"><span class="md-th ph" aria-hidden="true">相場</span><span class="md-b"><span class="md-tg"><i class="md-c souba">相場</i></span><b>${esc(a.title)}</b><small>1週間の値上がり・値下がりのまとめ</small></span></a>` })))
+    .concat(articles.map(a => ({ t: new Date(a.publish_at).getTime(), html:
+    `<a class="md-it" data-k="art" href="${artPath(a)}">${mediaImg(a.thumb, 240) ? `<span class="md-th wide"><img src="${esc(mediaImg(a.thumb, 240))}" alt="" loading="lazy" decoding="async"></span>` : '<span class="md-th ph" aria-hidden="true">記事</span>'}<span class="md-b"><span class="md-tg"><i class="md-c art">${esc(a.category || '記事')}</i></span><b>${esc(a.title)}</b>${a.summary ? `<small>${esc(a.summary)}</small>` : ''}</span></a>` })))
     .sort((a, b) => b.t - a.t);
   const dayOf = t => { const j = new Date(t + 9 * 3600e3); return `${j.getUTCMonth() + 1}/${j.getUTCDate()}（${wd[j.getUTCDay()]}）`; };
   let feed = '', last = '';
@@ -978,7 +1041,7 @@ function buildMedia(s, souba, sitemap) {
 .md-it{display:flex;gap:12px;padding:12px;border-radius:14px;background:#fff;border:1px solid #e7e3f1;color:#1e1b2e;text-decoration:none;margin-bottom:8px}.md-it.is-end{opacity:.6}
 .md-th{flex:none;width:64px;height:64px;border-radius:10px;background:#f6f3fc;border:1px solid #e7e3f1;overflow:hidden;display:flex;align-items:center;justify-content:center}.md-th img{width:100%;height:100%;object-fit:contain;display:block}.md-th.ph{font-size:10px;line-height:1.3;text-align:center;padding:2px;box-sizing:border-box;font-weight:800;color:#6d4aa6;background:linear-gradient(135deg,#ede9fe,#e8eefb)}
 .md-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.md-b b{font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.md-b small{font-size:12px;color:#3d3a52;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.md-tg{display:flex;gap:6px;align-items:center}.md i{font-style:normal}.md-c,.md-new,.md-st{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;white-space:nowrap}.md-c.lot{background:#6d4aa6}.md-c.souba{background:#1f5aa8}.md-new{background:#dc2626}
+.md-tg{display:flex;gap:6px;align-items:center}.md i{font-style:normal}.md-c,.md-new,.md-st{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;white-space:nowrap}.md-tabs.four{grid-template-columns:repeat(4,1fr)}.md-tabs.four button{font-size:12px}.md-c.art{background:#dc2626}.md-th.wide img{object-fit:cover}.md-c.lot{background:#6d4aa6}.md-c.souba{background:#1f5aa8}.md-new{background:#dc2626}
 .md-st{background:#fdecec;color:#b91c1c}.md-st.up{background:#e8eefb;color:#1f5aa8}.md-st.end{background:#f1eff7;color:#6b6780}.md-st:empty{display:none}
 .md-none{font-size:13px;color:#6b6780;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:18px;text-align:center}
 .md-more{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.md-more a{height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#fff;border:1px solid #d9d4e8;color:#1e1b2e;font-size:13.5px;font-weight:800;text-decoration:none}
@@ -996,7 +1059,7 @@ q('[data-k]').forEach(function(a){if(a.parentNode!==tabs)a.style.display=!k||a.g
 q('.md-day').forEach(function(h){var n=h.nextElementSibling,v=false;while(n&&!n.classList.contains('md-day')&&n.classList.contains('md-it')){if(n.style.display!=='none')v=true;n=n.nextElementSibling}h.style.display=v?'':'none'});
 var c=q('.md-it,.md-tops').some(function(a){return a.style.display!=='none'});document.getElementById('mdNone').hidden=c});})();`;
   const body = CSS + `<div class="md"><h1>速報</h1><p class="md-lead">トレカの相場まとめと、抽選・予約の新着情報をまとめてチェックできます（${mdj(TODAY)}更新）。</p>
-<div class="md-tabs" id="mdTabs" role="tablist"><button role="tab" aria-selected="true" class="on" data-k="">すべて</button><button role="tab" aria-selected="false" data-k="souba">相場まとめ</button><button role="tab" aria-selected="false" data-k="lot">抽選</button></div>
+<div class="md-tabs${articles.length ? ' four' : ''}" id="mdTabs" role="tablist"><button role="tab" aria-selected="true" class="on" data-k="">すべて</button>${articles.length ? '<button role="tab" aria-selected="false" data-k="art">記事</button>' : ''}<button role="tab" aria-selected="false" data-k="souba">相場まとめ</button><button role="tab" aria-selected="false" data-k="lot">抽選</button></div>
 ${tops.length ? `<div class="md-tops${tops.length > 1 ? ' two' : ''}" data-k="souba">${tops.map(a => `<a class="md-top" href="${artUrl(a.id)}"><img src="/img/ogp-souba.jpg" alt="" width="1200" height="630" loading="lazy"><div><i class="md-c souba">相場</i><span>${jdate(a.published)} 公開</span><b>${esc(a.title)}</b><small>1週間の値上がり・値下がりランキングと、タイトル別の動きをまとめました。</small></div></a>`).join('')}</div>` : ''}
 ${feed}
 <p class="md-none" id="mdNone"${tops.length || feed ? ' hidden' : ''}>まだ記事がありません。</p>
@@ -1463,6 +1526,35 @@ function addChrome() {
 // ページは静的ファイルにせず、ビルドのときに Netlify の関数（netlify/functions/admin-page.mjs）を書き出して、そこから返す
 // ・Basic認証（ADMIN_BASIC_USER / ADMIN_BASIC_PASS）→ ページが開く
 // ・さらに ADMIN_EMAILS のメールでログインしている人だけ、数字（<管理画面>/api/stats）が出る
+// 管理画面の「記事」タブの見た目
+const ADMIN_MEDIA_CSS = `
+.adm-nav{display:flex;gap:6px;margin-bottom:16px}.adm-nav button{height:40px;padding:0 18px;border:0;border-radius:10px;background:#e9e5f4;color:#6b6780;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer}.adm-nav button.on{background:#6d4aa6;color:#fff}
+#med button,#med input,#med textarea,#med select{font-family:inherit}
+.md-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.md-hd h1{margin:0}
+.md-pri{height:44px;padding:0 18px;border:0;border-radius:10px;background:linear-gradient(135deg,#5b3db3,#8b6fe0);color:#fff;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap}.md-pri[disabled]{opacity:.6}
+.md-msg{margin:0 0 12px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;line-height:1.6;background:#e3f4ec;color:#17694a}.md-msg.warn{background:#fff3d6;color:#8a5a00}
+.md-fl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.md-fl button{height:36px;padding:0 14px;border-radius:999px;border:1px solid #d9d4e8;background:#fff;color:#1e1b2e;font-size:12px;font-weight:800;cursor:pointer}.md-fl button.on{background:#1e1b2e;border-color:#1e1b2e;color:#fff}
+.md-list{background:#fff;border:1px solid #e7e3f1;border-radius:14px;overflow:hidden}.md-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-top:1px solid #f1eff7;background:#fff;text-align:left;cursor:pointer;color:#1e1b2e}.md-row:first-child{border-top:0}.md-row:hover{background:#faf8fe}
+.md-row .th{flex:none;width:76px;height:44px;border-radius:6px;background:#e4e0ee;overflow:hidden}.md-row .th img{width:100%;height:100%;object-fit:cover;display:block}.md-row .tt{flex:1;min-width:0}.md-row b{display:block;font-size:14px;line-height:1.45}.md-row small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:12px;color:#6b6780}.md-row .go{flex:none;font-size:12px;font-weight:800;color:#5b3db3}
+#med i.cat{font-style:normal;padding:2px 8px;border-radius:6px;background:#ede9fe;color:#5b3db3;font-size:11px;font-weight:800}#med i.st{font-style:normal;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:800}i.st.live{background:#e3f4ec;color:#17694a}i.st.sched{background:#fff3d6;color:#8a5a00}i.st.draft{background:#f1eff7;color:#6b6780}
+.md-empty{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:28px 16px;text-align:center;font-size:13px;color:#6b6780}
+.md-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;margin:0 -16px 14px;padding:10px 16px;background:#fff;border-bottom:1px solid #e7e3f1}.md-bar button{height:40px;padding:0 14px;border-radius:10px;border:1px solid #d9d4e8;background:#fff;color:#1e1b2e;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}.md-bar .md-back{border:0;padding:0 4px}.md-bar .md-pri{border:0;color:#fff;background:linear-gradient(135deg,#5b3db3,#8b6fe0)}
+.md-bar span{flex:1;min-width:0;font-size:12px;color:#6b6780;line-height:1.4}.md-bar span.ok{color:#17694a;font-weight:700}.md-bar span.warn{color:#8a5a00;font-weight:700}
+.md-ed{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}.md-side{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:16px}
+.md-f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}.md-f>span{font-size:12px;font-weight:800;color:#3d3a52}.md-f small,.md-b small{font-size:11px;color:#6b6780;line-height:1.5}
+#med input,#med select,#med textarea{width:100%;box-sizing:border-box;border:1px solid #d9d4e8;border-radius:10px;background:#fff;color:#1e1b2e;font-size:16px;padding:10px 12px}#med input,#med select{height:46px;padding-top:0;padding-bottom:0}#med textarea{line-height:1.7;resize:vertical}#med input:focus,#med select:focus,#med textarea:focus{outline:none;border-color:#6d4aa6}
+#med input.ttl{height:54px;font-size:17px;font-weight:800}#med input.h2{font-weight:900;font-size:17px;border-left:4px solid #6d4aa6}#med input.h3{font-weight:800}
+.md-tools{display:flex;align-items:center;gap:6px;padding:8px;border:1px solid #d9d4e8;border-bottom:0;border-radius:12px 12px 0 0;background:#f6f3fc}.md-tools button{height:36px;padding:0 12px;border-radius:8px;border:1px solid #d9d4e8;background:#fff;font-size:12px;font-weight:800;cursor:pointer;color:#1e1b2e}.md-tools i{font-style:normal;font-size:11px;color:#6b6780}
+#mdBlocks{border:1px solid #d9d4e8;border-top:0;background:#fff;padding:10px}.md-b{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #e7e3f1;border-radius:12px;margin-bottom:8px;background:#fcfbfe}.md-b:focus-within{border-color:#b9a9e8;background:#fff}
+.md-bh{display:flex;align-items:center;justify-content:space-between}.md-bh b{font-size:11px;color:#5b3db3}.md-bh span{display:flex;gap:4px}.md-bh button{width:34px;height:30px;border-radius:7px;border:1px solid #e7e3f1;background:#fff;font-size:13px;cursor:pointer;color:#3d3a52}.md-bh button[disabled]{opacity:.35}
+#med img.pv{display:block;max-width:100%;max-height:180px;border-radius:8px;background:#e4e0ee}
+.md-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;border:1px solid #d9d4e8;border-top:0;border-radius:0 0 12px 12px;background:#f6f3fc}.md-add i{font-style:normal;font-size:12px;font-weight:800;color:#3d3a52}.md-add button{height:38px;padding:0 12px;border-radius:8px;border:1px solid #d9d4e8;background:#fff;color:#5b3db3;font-size:12px;font-weight:800;cursor:pointer}
+.md-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:10px;background:#e9e5f4}.md-seg button{height:38px;border:0;border-radius:7px;background:transparent;color:#6b6780;font-size:13px;font-weight:800;cursor:pointer}.md-seg button.on{background:#fff;color:#1e1b2e;box-shadow:0 1px 3px rgba(30,27,46,.12)}
+.md-del{width:100%;height:42px;border-radius:10px;border:1px solid #f0b4c0;background:#fff;color:#c2413b;font-size:13px;font-weight:800;cursor:pointer}
+.md-pvw{max-width:420px;margin:0 auto}.md-pvp{background:#f4f2fb;border:1px solid #e7e3f1;border-radius:18px;padding:16px}.md-pvp h1{font-size:21px;line-height:1.5;margin:6px 0 12px}.md-pvp img.hero{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;margin-bottom:14px;background:#e4e0ee}
+.md-pvp .toc{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:12px 14px;margin-bottom:16px;font-size:13px}.md-pvp .toc b{display:block;margin-bottom:4px}.md-pvp .toc span{display:block;color:#5b3db3;font-weight:800;line-height:1.9}
+@media(max-width:820px){.md-ed{grid-template-columns:minmax(0,1fr)}.md-bar span{display:none}.md-bar .md-back{margin-right:auto}}
+${MEDIA_CSS}`;
 function buildAdmin() {
   const key = String(process.env.ADMIN_PATH || '').replace(/[^0-9A-Za-z_-]/g, '');
   if (key.length < 8) { console.log('  管理画面：ADMIN_PATH が未設定なので作りません'); return; }
@@ -1471,7 +1563,7 @@ function buildAdmin() {
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>管理</title>
 <style>
 body{margin:0;background:#f4f6fb;color:#1f1d2e;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
-.w{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+.w{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
 h1{font-size:20px;margin:0 0 4px}.sub{font-size:12px;color:#7a7494;margin:0 0 18px}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .c{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 6px rgba(31,29,46,.06)}
@@ -1487,7 +1579,7 @@ td.e{white-space:normal;word-break:break-all}
 .nf{text-align:center;padding:80px 16px;color:#5b5675}
 .tw{overflow-x:auto;border-radius:14px}.mut{color:#7a7494;font-size:12px}td a{color:#2f63b8;text-decoration:none}
 tr.mr{cursor:pointer}tr.mr:hover td{background:#f6f8fd}tr.sub2>td{background:#f4f6fb;padding:8px 10px 14px}tr.sub2 table{border-radius:10px;font-size:12.5px}
-</style></head><body><div class="w" id="app"><p class="sub">読み込み中…</p></div>
+${ADMIN_MEDIA_CSS}</style></head><body><div class="w"><nav id="admNav" class="adm-nav"></nav><div id="app"><p class="sub">読み込み中…</p></div><div id="med" hidden></div></div>
 <script>
 (function(){
 var app=document.getElementById('app'),show=false,data=null,cards={},openM='';
@@ -1535,7 +1627,9 @@ function load(){fetch('api/stats',{credentials:'same-origin',cache:'no-store'}).
  .catch(function(st){if(st===401){location.reload();return}app.innerHTML='<div class="nf"><h1>管理者のメールアドレスでログインしてください</h1><p>管理画面の数字は、登録された管理者のメールアドレスでログインしているときだけ表示されます。</p><p><a href="/login/" style="display:inline-block;margin-top:10px;background:#2f63b8;color:#fff;padding:12px 22px;border-radius:10px;font-weight:800;text-decoration:none">ログイン画面へ</a></p></div>'})}
 load();
 })();
-</script></body></html>`;
+</script>
+<script>${read(path.join('netlify', 'lib', 'media-render.mjs')).replace(/^export /gm, '')}</script>
+<script>${read(path.join('netlify', 'lib', 'admin-media.client.js'))}</script></body></html>`;
   const fn = `// ビルドのときに build.mjs が書き出すファイル（GitHub には入れない）
 import { getDatabase } from '@netlify/database';
 import { handleAdminPage } from '../lib/admin-page-core.mjs';
@@ -1543,7 +1637,7 @@ const HTML = ${JSON.stringify(html)};
 export default async (req) => {
   try {
     return await handleAdminPage(req, { db: getDatabase().sql, admins: process.env.ADMIN_EMAILS,
-      user: process.env.ADMIN_BASIC_USER, pass: process.env.ADMIN_BASIC_PASS, html: HTML, base: ${JSON.stringify(ADMIN_PATH)} });
+      user: process.env.ADMIN_BASIC_USER, pass: process.env.ADMIN_BASIC_PASS, html: HTML, base: ${JSON.stringify(ADMIN_PATH)}, hook: process.env.MEDIA_BUILD_HOOK });
   } catch (e) { console.error('admin', e); return new Response('Error', { status: 500 }); }
 };
 export const config = { path: [${JSON.stringify(ADMIN_PATH.slice(0, -1))}, ${JSON.stringify(ADMIN_PATH + '*')}] };
