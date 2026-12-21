@@ -1043,7 +1043,9 @@ function setupStock(shops, raw) {
   if (!map.size) { console.log('  店頭在庫：サイトのカードと結びつく在庫がありません'); return; }
   for (const t of titles.values()) { t.cards.sort((a, b) => zkRare(a.c.rarity) - zkRare(b.c.rarity) || (a.c.model < b.c.model ? -1 : a.c.model > b.c.model ? 1 : 0)); t.h = t.cards.filter(e => e.h).length; t.n = t.cards.filter(e => e.n).length; t.nw = t.cards.filter(e => e.isNew).length; }
   const wd = '日月火水木金土'[jst.getUTCDay()];
-  STOCK = { map, titles: [...titles.values()].sort((a, b) => b.cards.length - a.cards.length), upd, day,
+  // 作品の並びは買取表と同じ（タイトル一覧の番号の若い順）。買取表にない作品は、そのあとに在庫の多い順
+  const tIdx = n => { const i = n2.data.titles.findIndex(x => x.name === n); return i < 0 ? 1e9 : i; };
+  STOCK = { map, titles: [...titles.values()].sort((a, b) => tIdx(a.name) - tIdx(b.name) || b.cards.length - a.cards.length), upd, day,
     when: `${jst.getUTCMonth() + 1}/${jst.getUTCDate()}（${wd}）${jst.getUTCHours()}:${String(jst.getUTCMinutes()).padStart(2, '0')}`,
     news: [...map.values()].filter(e => e.isNew).sort((a, b) => a.d < b.d ? 1 : -1) };
   console.log(`  店頭在庫：${map.size}種（本店 ${[...map.values()].filter(e => e.h).length}／2号店 ${[...map.values()].filter(e => e.n).length}）・新入荷 ${STOCK.news.length}種・作品 ${titles.size}` +
@@ -1112,7 +1114,7 @@ ${zkNotice()}
 <label class="zk-s"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="zkQ" placeholder="カード名・型番で在庫を探す" aria-label="カード名・型番で在庫を探す" autocomplete="off"></label>
 <div id="zkRes" hidden></div><div id="zkRest">
 ${news.length ? `<div class="zk-h"><h2>新しく入ったカード</h2><span>直近${ZK_NEW_DAYS}日・${STOCK.news.length}種</span></div><div class="zk-row">${news.map((e, i) => zkCard(e, i, 280)).join('')}</div>` : ''}
-<div class="zk-h"><h2>作品から探す</h2><span>在庫の多い順</span></div><div class="zk-ts">${STOCK.titles.map(tile).join('')}</div>
+<div class="zk-h"><h2>作品から探す</h2><span>${STOCK.titles.length}作品</span></div><div class="zk-ts">${STOCK.titles.map(tile).join('')}</div>
 <a class="zk-lk" href="${s.base}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>ユニアリの買取表を見る</span></a>
 ${zkGo()}
 <p class="zk-lead" style="margin-top:16px">ローリエ本舗（秋葉原・末広町駅 徒歩1分）の本店・2号店にある、ユニオンアリーナ（ユニアリ）のシングルカードの在庫を、${STOCK.titles.length}作品ぶん掲載しています。作品を選ぶと、カードごとに本店・2号店の在庫枚数が分かります。販売価格は店頭でご確認ください。</p></div></div>`;
