@@ -14,3 +14,7 @@
 /honten/ua/t/*          /honten/ua/index.html      200
 /honten/ua/changes      /honten/ua/index.html      200
 /honten/ua/changes/     /honten/ua/index.html      200
+# 本店ユニアリのカードのページが無いとき（本店の買取表から外れたカードなど）は、同じカードの2号店のページへ送る
+# （ファイルがあるページはそのまま表示される。無いときだけこの行が使われる）
+/honten/ua/c/:id        /akiba2/ua/c/:id/          301
+/honten/ua/c/:id/       /akiba2/ua/c/:id/          301
