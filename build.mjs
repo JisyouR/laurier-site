@@ -294,19 +294,21 @@ async function main() {
 const TITLE_ALIASES = [
   ['Re:ゼロから始める異世界生活', ['リゼロ']], ['僕のヒーローアカデミア', ['ヒロアカ']], ['鬼滅の刃', ['鬼滅']], ['呪術廻戦', ['呪術']],
   ['HUNTER×HUNTER', ['ハンターハンター', 'ハンター']], ['BLEACH', ['ブリーチ']], ['転生したらスライムだった件', ['転スラ']],
-  ['俺だけレベルアップな件', ['俺レベ']], ['ソードアート・オンライン', ['SAO']], ['コードギアス', ['ギアス']], ['魔法少女まどか☆マギカ', ['まどマギ']],
+  ['俺だけレベルアップな件', ['俺レベ']], ['ソードアート・オンライン', ['SAO']], ['コードギアス', ['ギアス']], ['魔法少女まどか☆マギカ', ['まどマギ', 'まどかマギカ']],
   ['学園アイドルマスター', ['学マス']], ['アイドルマスター シャイニーカラーズ', ['シャニマス']], ['アイドルマスター シンデレラガールズ', ['デレマス']],
   ['勝利の女神：NIKKE', ['ニケ']], ['ブルーロック', ['ブルロ']], ['鋼の錬金術師', ['ハガレン']], ['幽☆遊☆白書', ['幽白', '幽遊白書']],
   ['るろうに剣心', ['るろ剣']], ['進撃の巨人', ['進撃']], ['シュタインズ・ゲート', ['シュタゲ']], ['〈物語〉シリーズ', ['物語シリーズ', '化物語']],
   ['ヱヴァンゲリヲン新劇場版', ['エヴァ', 'エヴァンゲリオン']], ['To LOVEる', ['とらぶる']], ['東京喰種', ['東京グール']],
-  ['陰の実力者になりたくて', ['陰実']], ['魔都精兵のスレイブ', ['まとスレ']], ['シャングリラ・フロンティア', ['シャンフロ']],
+  ['陰の実力者になりたくて', ['陰実', '影の実力者']], ['魔都精兵のスレイブ', ['まとスレ']], ['シャングリラ・フロンティア', ['シャンフロ']],
   ['君のことが大大大大大好きな100人の彼女', ['100カノ']], ['2.5次元の誘惑', ['にごりり']], ['アンデッドアンラック', ['アンデラ']],
-  ['ブラッククローバー', ['ブラクロ']], ['天元突破グレンラガン', ['グレンラガン']], ['D.Gray-man', ['Dグレ', 'ディーグレイマン']],
+  ['ブラッククローバー', ['ブラクロ']], ['天元突破グレンラガン', ['グレンラガン']], ['D.Gray-man', ['Dグレ', 'ディーグレイマン', 'Dグレイマン']],
   ['WIND BREAKER', ['ウィンブレ', 'ウィンドブレイカー']], ['SAKAMOTO DAYS', ['サカモトデイズ']], ['Dr.STONE', ['ドクスト', 'ドクターストーン']],
   ['ワンパンマン', ['ワンパン']], ['怪獣８号', ['怪獣8号']], ['Tales of ARISE', ['テイルズオブアライズ', 'アライズ']],
   ['SYNDUALITY Noir', ['シンデュアリティ']], ['GAMERA', ['ガメラ']], ['僕とロボコ', ['ロボコ']], ['鉄拳7', ['鉄拳']],
+  // 検索データ（サーチコンソール）で実際に使われていた言い方
+  ['ジョジョの奇妙な冒険', ['ジョジョ']], ['いちご100%', ['いちご100']], ['マクロス', ['マクロスF', 'マクロスフロンティア']],
 ];
-const titleAliases = name => { const n = String(name || ''); const e = TITLE_ALIASES.find(([k]) => n.includes(k)); return e ? e[1] : []; };
+const titleAliases = name => { const n = String(name || ''); const e = TITLE_ALIASES.find(([k]) => n.includes(k)); return (e ? e[1] : []).concat(/スタートデッキ/.test(n) ? ['スターターデッキ'] : []); };
 const withAlias = name => { const a = titleAliases(name); return a.length ? `${name}（${a.join('・')}）` : name; };
 
 // ---------- 1店舗分（買取表TOP・作品・価格変動・カード） ----------
@@ -363,13 +365,20 @@ function buildShop(s, shops, sitemap) {
     const url = titleUrl(s, t);
     const tp = list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price)[0];
     const ta = s.dir.includes('ua') ? titleAliases(t.name) : [];
-    const title = `${t.name}${ta.length ? '（' + ta.join('・') + '）' : ''} ${s.short ? s.short : ''}買取表${genre && genre !== s.short ? '｜' + genre : ''}｜${shop}`;
-    const desc = `${t.name}${genre ? '（' + (ta.length ? ta.join('・') + '／' : '') + genre + '）' : ''}の最新買取価格を掲載中（${list.length}種）。` +
+    // 検索で多い言い方（「◯◯ カード 買取」「ユニアリ ◯◯ 買取」）と、更新日を入れる
+    const md = Number(TODAY.slice(5, 7)) + '/' + Number(TODAY.slice(8, 10));
+    const title = s.dir.includes('ua')
+      ? `${t.name}${ta.length ? '（' + ta.join('・') + '）' : ''} 買取表【${md}更新】ユニアリ（ユニオンアリーナ）カード買取価格｜${shop}`
+      : `${t.name} ${s.short ? s.short : ''}買取表【${md}更新】${genre && genre !== s.short ? '｜' + genre : ''}｜${shop}`;
+    const desc = `${t.name}${genre ? '（' + (ta.length ? ta.join('・') + '／' : '') + genre + '）' : ''}のカード買取価格を掲載中（${list.length}種・${md}更新）。` +
       (tp ? `最高買取は${tp.name}${tp.rarity ? '（' + tp.rarity + '）' : ''}の${fmtPrice(tp.price)}。` : '') +
       `秋葉原のトレカ専門店 ${shop}。カード名・型番で検索、価格順の並べ替えもできます。`;
     const intro = `${shop}では、${genre ? genre + '「' + t.name + '」' : '「' + t.name + '」'}${ta.length ? '（略称：' + ta.join('・') + '）' : ''}のカードを買取しています。` +
       `このページでは${list.length}種のカードの最新買取価格を掲載中です。買取価格は相場・在庫状況・カードの状態により変わる場合があります。`;
     let h = setHead(tpl, { title, desc, url: t.canon || url, image: t.img || undefined });
+    // このページ自身を表示している間は、ここで書いたタイトル・説明・紹介文をそのまま使う（読み込み後のスクリプトが、略称や更新日のない文に書き戻してしまうため）
+    h = sub1(h, /function setMeta\(title, desc, path\) \{/, `function setMeta(title, desc, path) { if (path === ${JSON.stringify(url)}) return;`, 'title setMeta');
+    h = sub1(h, /\n    intro\.textContent = /, `\n    if (!(t && titleUrl(t) === ${JSON.stringify(url)})) intro.textContent = `, 'title intro');
     if (t.canon) h = h.replace(/<link rel="canonical" href="([^"]*)">/, '<link rel="canonical" href="$1" data-fixed="1">');
     h = h1ToDiv(h, '<h1 class="sr" id="topH1" data-h1>', 'title topH1');
     h = divToH1(h, '<div class="detail-title" id="detailTitle" data-h1>', t.name + ' 買取表', 'title h1');
@@ -1055,6 +1064,8 @@ const ZK_CSS = `<style>
 .zk-go a{height:46px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:#fff;border:1px solid #d9d4e8;color:#1e1b2e;font-size:13px;font-weight:800;text-decoration:none}.zk-go svg{width:15px;height:15px;fill:none;stroke:#3d3a52;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .zk-none{font-size:13px;color:#6b6780;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:18px;text-align:center}
 </style>`;
+// 「SR以上 12種・パラレル（★）8種」のような内訳（どちらも無ければ空）
+const zkMix = t => { const c = k => t.cards.filter(e => (' ' + zkFlags(e) + ' ').includes(' ' + k + ' ')).length, sr = c('sr'), st = c('star'), a = [sr ? `SR以上 ${sr}種` : '', st ? `パラレル（★）${st}種` : ''].filter(Boolean); return a.length ? '。うち' + a.join('・') : ''; };
 const zkNotice = () => `<p class="zk-nt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>${STOCK.when}時点</b>の在庫です。1日1回の更新のため、店頭で売り切れの場合があります。</span></p>`;
 const zkGo = () => `<div class="zk-go"><b>価格は店頭でご確認ください</b><p>販売価格は、在庫のある店舗の店頭でご確認ください。</p><div><a href="${MAP_URL.h}" target="_blank" rel="noopener"><i class="h">本店</i>${ZK_PIN}行き方</a><a href="${MAP_URL.n}" target="_blank" rel="noopener"><i class="n">2号店</i>${ZK_PIN}行き方</a></div></div>`;
 function buildStock(shops, sitemap) {
@@ -1084,7 +1095,8 @@ ${zkNotice()}
 ${news.length ? `<div class="zk-h"><h2>新しく入ったカード</h2><span>直近${ZK_NEW_DAYS}日・${STOCK.news.length}種</span></div><div class="zk-row">${news.map((e, i) => zkCard(e, i, 280)).join('')}</div>` : ''}
 <div class="zk-h"><h2>作品から探す</h2><span>在庫の多い順</span></div><div class="zk-ts">${STOCK.titles.map(tile).join('')}</div>
 <a class="zk-lk" href="${s.base}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>ユニアリの買取表を見る</span></a>
-${zkGo()}</div></div>`;
+${zkGo()}
+<p class="zk-lead" style="margin-top:16px">ローリエ本舗（秋葉原・末広町駅 徒歩1分）の本店・2号店にある、ユニオンアリーナ（ユニアリ）のシングルカードの在庫を、${STOCK.titles.length}作品ぶん掲載しています。作品を選ぶと、カードごとに本店・2号店の在庫枚数が分かります。販売価格は店頭でご確認ください。</p></div></div>`;
   const crumbs = [['TOP', '/'], ['ユニアリの店頭在庫', top]];
   write(path.join(OUT, 'zaiko/index.html'), rankShell(s, css, { title: `ユニオンアリーナ 店頭在庫（シングルカード）｜秋葉原 ローリエ本舗`,
     desc: `秋葉原のローリエ本舗（本店・2号店）にあるユニオンアリーナのシングルカード在庫を、作品ごとに確認できます。全${total}種・毎日更新。`, url: top, image: OG, crumbs, body, script: JS,
@@ -1098,7 +1110,8 @@ document.getElementById('zkNone').hidden=n>0});})();`;
     const cnt = k => t.cards.filter(e => (' ' + zkFlags(e) + ' ').includes(' ' + k + ' ')).length;
     const chips = [['', 'すべて', t.cards.length], ['new', '新入荷', cnt('new')], ['star', 'パラレル（★）', cnt('star')], ['sr', 'SR以上', cnt('sr')], ['ap', 'AP', cnt('ap')]].filter(([k, , n]) => !k || (n && n < t.cards.length));
     const cr = [['TOP', '/'], ['ユニアリの店頭在庫', top], [t.name, t.url]];
-    const tb = ZK_CSS + `<div class="zk">${t.img ? `<img class="zk-bn t" src="${esc(small(t.img, 960))}" alt="${esc(t.name)}" decoding="async" onerror="this.remove()">` : ''}<h1>${esc(t.name)}<small>在庫 ${t.cards.length}種</small></h1>
+    const tb = ZK_CSS + `<div class="zk">${t.img ? `<img class="zk-bn t" src="${esc(small(t.img, 960))}" alt="${esc(t.name)}" decoding="async" onerror="this.remove()">` : ''}<h1>${esc(t.name)} 店頭在庫<small>${t.cards.length}種</small></h1>
+<p class="zk-lead">ユニオンアリーナ「${esc(withAlias(t.name))}」のシングルカードの店頭在庫です。秋葉原・末広町のローリエ本舗に在庫があるカードは${t.cards.length}種（本店 ${t.h}種・2号店 ${t.n}種）${zkMix(t)}。レア度の高い順に並んでいます。</p>
 ${zkNotice()}
 ${chips.length > 1 ? `<div class="zk-f" id="zkF" role="group" aria-label="絞り込み">${chips.map(([k, l, n], i) => `<button type="button" data-k="${k}" aria-pressed="${i === 0}">${l} ${n}</button>`).join('')}</div>` : ''}
 <div class="zk-g" id="zkG">${t.cards.map((e, i) => zkCard(e, i)).join('')}</div><p class="zk-none" id="zkNone" hidden>当てはまる在庫がありません。</p>
@@ -1438,7 +1451,8 @@ function buildRank(s, cssPath, sitemap) {
       const ps = (data.cards[n] || []).map(c => typeof c.price === 'number' ? c.price : 0);
       return { n, u, hi: Math.max(0, ...ps) };
     }).sort((a, b) => b.hi - a.hi).slice(0, 8);
-    const title = `【ユニアリ】${withAlias(t.name)}の当たりランキング｜買取価格・相場・カードリスト【${upd}更新】｜${shop}`;
+    const zkT = STOCK ? STOCK.titles.find(x => x.name === t.name) : null;   // この作品の店頭在庫ページ
+    const title = `${withAlias(t.name)} 当たりカードランキング【${upd}更新】ユニオンアリーナ（ユニアリ）買取価格・相場｜${shop}`;
     const desc = `${withAlias(t.name)}（ユニオンアリーナ）の当たり・高額カードランキング。` + (best ? `1位は${label(best)}の${yen(best.price)}。` : '') +
       (bestC && bestC !== best ? `キャラカードは${rName(bestC)}の${yen(bestC.price)}が1位。` : '') + `レアリティ別の買取価格とカードリスト（全${all.length}種）も掲載。${shop}の買取価格を毎日更新。`;
     const crumbs = [['TOP', '/'], [page, base], [t.name, tUrl], ['当たりランキング', url]];
@@ -1452,7 +1466,7 @@ function buildRank(s, cssPath, sitemap) {
 <section class="rk-box"><h2>この作品の当たりは？</h2><ul>${pts.map(x => `<li>${x}</li>`).join('')}</ul></section>
 <nav class="rk-box rk-toc" aria-label="目次"><h2>目次</h2><ol><li><a href="#rk1">当たり・高額カードランキング TOP10</a></li><li><a href="#rk2">レアリティ別の買取価格・カードリスト</a></li><li><a href="#rk5">レアリティ・パラレルの見方</a></li><li><a href="#rk3">よくある質問</a></li><li><a href="#rk4">ほかの作品のランキング</a></li></ol></nav>
 <section class="rk-sec" id="rk1"><h2>当たり・高額カードランキング TOP10</h2>${rankHtml}<p class="rk-hint">同じ価格のときは型番の順。カードを押すと価格の推移が見られます。</p>
-<a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表をすべて見る<small>全${all.length}種の買取価格</small></span><span aria-hidden="true">›</span></a></section>
+<a class="cp-cta" href="${tUrl}"><span>${esc(t.name)}の買取表をすべて見る<small>全${all.length}種の買取価格</small></span><span aria-hidden="true">›</span></a>${zkT ? `<a class="cp-cta" href="${zkT.url}" style="margin-top:8px;background:#fff;color:#1e1b2e;border:1px solid #d9d4e8"><span>${esc(t.name)}の店頭在庫を見る<small style="color:#6b6780">本店・2号店に${zkT.cards.length}種</small></span><span aria-hidden="true">›</span></a>` : ''}</section>
 <section class="rk-sec" id="rk2"><h2>レアリティ別の買取価格・カードリスト</h2>${tbl}${lists}</section>
 ${rarityGuide(t, all)}
 <section class="rk-sec" id="rk3"><h2>よくある質問</h2><dl class="rk-box rk-faq">${faq.map(([q, a]) => `<dt>Q. ${esc(q)}</dt><dd>A. ${esc(a)}</dd>`).join('')}</dl></section>
