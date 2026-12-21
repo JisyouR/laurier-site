@@ -2491,7 +2491,7 @@ body { background: #fff; }
 .lp-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .lp-g3 a { display: flex; flex-direction: column; align-items: center; gap: 5px; color: #1e1b2e; text-align: center; }
 .lp-g3 .im { width: 100%; aspect-ratio: 5 / 7; border-radius: 7px; background: #ede8f8; overflow: hidden; border: 3px solid #fff; box-shadow: 0 6px 14px rgba(20,12,60,.22); box-sizing: border-box; } .lp-g3 img { width: 100%; height: 100%; object-fit: contain; display: block; font-size: 0; }
-.lp-g3 b { font-size: 13.5px; font-weight: 900; } .lp-g3 span { font-size: 10.5px; color: #6b6780; line-height: 1.4; }
+.lp-g3 b { font-size: 13.5px; font-weight: 900; white-space: nowrap; } .lp-g3 span { font-size: 10.5px; color: #6b6780; line-height: 1.4; }
 .lp-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 2px 6px; }
 .lp-duo figure { margin: 0; background: #fff; padding: 5px 5px 4px; border-radius: 10px; box-shadow: 0 10px 24px rgba(30,20,80,.22); transform: rotate(-2deg); } .lp-duo figure + figure { transform: rotate(2deg); }
 .lp-duo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; border-radius: 6px; } .lp-duo figcaption { text-align: center; font-size: 10.5px; font-weight: 700; color: #3d3a52; padding-top: 3px; }
@@ -2536,8 +2536,9 @@ function buildLp(shops, sitemap) {
   const P = use.P, U = use.U, mix = [];
   for (let i = 0; i < 4; i++) { if (P[i]) mix.push([use.a, P[i], use.a === hon ? 'ポケカ PSA10' : 'ポケカ']); if (U[i]) mix.push([use.b, U[i], 'ユニアリ']); }
   const row = mix.length ? `<div class="lp-row">${mix.map(([x, c, g], i) => `<a href="${cardUrl(x, c)}"><span class="im"><img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" ${i > 2 ? 'loading="lazy" ' : ''}decoding="async"></span><i>${g}</i><span class="n">${nm(c)}</span><small>買取価格</small><b>${esc(yen(c.price))}</b></a>`).join('')}</div><span class="lp-note">今日の買取価格（${use.st}・${mdj(TODAY)}更新）。価格はカードの状態・在庫状況で変わる場合があります。</span>` : '';
-  const one = x => top(x, 1)[0];
-  const g3 = [[pk2, one(pk2), 'ポケカ', '2号店の買取表', '/akiba2/pokeca/'], [hon, one(hon), 'ポケカ PSA10', '本店で強化買取', '/honten/'], [honUa, one(honUa), 'ユニアリ', '本店の買取表', '/honten/ua/'], [ua2, one(ua2), 'ユニアリ', '2号店の買取表', '/akiba2/ua/']]
+  // 3枚の絵がかぶらないよう、すでに使ったカード（同じ名前）は飛ばす
+  const usedG = new Set(), one = x => { const c = top(x, 6).find(c => !usedG.has(c.name)); if (c) usedG.add(c.name); return c; };
+  const g3 = [[pk2, one(pk2), 'ポケカ', '2号店の買取表', '/akiba2/pokeca/'], [hon, one(hon), 'ポケカPSA10', '本店で強化買取', '/honten/'], [honUa, one(honUa), 'ユニアリ', '本店の買取表', '/honten/ua/'], [ua2, one(ua2), 'ユニアリ', '2号店の買取表', '/akiba2/ua/']]
     .filter(([x, c]) => x && c).slice(0, 3)
     .map(([x, c, t, d, href]) => `<a href="${href}"><span class="im"><img src="${esc(small(c.imageUrl, 240))}" alt="${nm(c)}" loading="lazy" decoding="async"></span><b>${t}</b><span>${d}</span></a>`).join('');
   const pic = (n, alt) => `<picture><source srcset="/img/lp-${n}.webp" type="image/webp"><img src="/img/lp-${n}.jpg" alt="${alt}" loading="lazy" decoding="async"></picture>`;
