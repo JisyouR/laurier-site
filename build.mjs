@@ -1266,6 +1266,9 @@ if(s>now){d=Math.ceil((s-now)/864e5);t.textContent=d<=1?'まもなく受付開�
 else if(e<now){t.textContent='受付終了';t.className='md-st end';a.classList.add('is-end');a.querySelector('.md-new').hidden=true}
 else if(isNaN(e)){t.textContent='受付中'}
 else{d=Math.floor((e-now)/864e5);t.textContent='締切 '+ed+'・'+(d<1?'本日まで':'あと'+d+'日')}});
+q('.md-day').forEach(function(h){var n=h.nextElementSibling,it=[];while(n&&n.classList.contains('md-it')){it.push(n);n=n.nextElementSibling}
+var ends=it.filter(function(a){return a.classList.contains('is-end')});if(!ends.length||ends.length===it.length)return;
+ends.forEach(function(a){h.parentNode.insertBefore(a,n)})});
 var tabs=document.getElementById('mdTabs');tabs.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var k=b.getAttribute('data-k');
 [].forEach.call(tabs.children,function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});
 q('[data-k]').forEach(function(a){if(a.parentNode!==tabs)a.style.display=!k||a.getAttribute('data-k')===k?'':'none'});
