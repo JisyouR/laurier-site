@@ -977,6 +977,16 @@ function buildHome(shops, souba, notice) {
 let STOCK = null;
 const ZK_NEW_DAYS = 3;   // 入庫からこの日数までを「新入荷」にする
 const zkHash = k => { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'k' + h.toString(36); };
+// レア度の高い順（一覧の並び用）。表にないレアリティは、★の数が多いほど前・★なしは後ろに置く
+const ZK_RARE = ['OBC', 'UR', 'SP', 'SR★★★', 'SR★★', 'SR★', 'AP★★', 'AP★', 'SR', 'AP', 'R★★★', 'R★★', 'R★', 'U★★★', 'U★★', 'U★', 'C★★★', 'C★★', 'C★', 'PR', 'R', 'U', 'C'];
+function zkRare(r) {
+  r = String(r || '').trim().replace(/☆/g, '★').replace(/^Pc\s*/i, '');   // PcSR などは SR と同じ位置
+  const i = ZK_RARE.indexOf(r);
+  if (i >= 0) return i;
+  if (!r) return 999;
+  const stars = (r.match(/★/g) || []).length;
+  return stars ? 9.5 - Math.min(stars, 3) * 0.1 : 19.5;   // ★つきは SR の前後、★なしは PR の前後
+}
 function setupStock(shops, raw) {
   if (!raw || !Array.isArray(raw.items) || !raw.items.length) { console.log('  店頭在庫：データなし（在庫ページは作りません）'); return; }
   const n2 = shops.find(x => x.dir === 'akiba2/ua/'), hu = shops.find(x => x.dir === 'honten/ua/');
@@ -1003,8 +1013,7 @@ function setupStock(shops, raw) {
     map.set(slug, e); t.cards.push(e);
   }
   if (!map.size) { console.log('  店頭在庫：サイトのカードと結びつく在庫がありません'); return; }
-  const order = e => (e.isNew ? '0' : '1') + (99999999 - Number((e.d || '0').replace(/-/g, ''))) + e.c.model;
-  for (const t of titles.values()) { t.cards.sort((a, b) => order(a) < order(b) ? -1 : 1); t.h = t.cards.filter(e => e.h).length; t.n = t.cards.filter(e => e.n).length; t.nw = t.cards.filter(e => e.isNew).length; }
+  for (const t of titles.values()) { t.cards.sort((a, b) => zkRare(a.c.rarity) - zkRare(b.c.rarity) || (a.c.model < b.c.model ? -1 : a.c.model > b.c.model ? 1 : 0)); t.h = t.cards.filter(e => e.h).length; t.n = t.cards.filter(e => e.n).length; t.nw = t.cards.filter(e => e.isNew).length; }
   const wd = '日月火水木金土'[jst.getUTCDay()];
   STOCK = { map, titles: [...titles.values()].sort((a, b) => b.cards.length - a.cards.length), upd, day,
     when: `${jst.getUTCMonth() + 1}/${jst.getUTCDate()}（${wd}）${jst.getUTCHours()}:${String(jst.getUTCMinutes()).padStart(2, '0')}`,
@@ -1033,9 +1042,9 @@ const ZK_CSS = `<style>
 .zk-c{position:relative;display:flex;flex-direction:column;border-radius:12px;background:#fff;border:1px solid #e7e3f1;overflow:hidden;color:#1e1b2e;text-decoration:none;min-width:0}
 .zk-c .im{position:relative;display:block;aspect-ratio:5/7;background:#f1eff7}.zk-c .im img{width:100%;height:100%;object-fit:contain;display:block}.zk-c u{position:absolute;top:6px;left:6px;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:10px;font-weight:900}
 .zk-c b{font-size:13px;line-height:1.4;margin:8px 10px 0;height:2.8em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.zk-c small{font-size:11px;color:#6b6780;margin:4px 10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.zk-c .st{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 10px 10px}.zk-c .st span{display:flex;align-items:center;gap:5px;min-width:0}.zk-row .zk-c .st{grid-template-columns:1fr;gap:3px}.zk-row .zk-c .st span{justify-content:space-between}.zk-row .zk-c b{font-size:11.5px;margin:6px 8px 0}.zk-row .zk-c small{margin:3px 8px 0;font-size:10px}.zk-row .zk-c .st{margin:5px 8px 8px}
+.zk-c .st{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;margin:6px 10px 10px}.zk-c .st span{display:flex;align-items:center;gap:4px;white-space:nowrap}.zk-row .zk-c .st{flex-direction:column;gap:3px}.zk-row .zk-c .st span{justify-content:space-between}.zk-row .zk-c b{font-size:11.5px;margin:6px 8px 0}.zk-row .zk-c small{margin:3px 8px 0;font-size:10px}.zk-row .zk-c .st{margin:5px 8px 8px}
 .zk-c .st i,.zk-t i,.zk-go i{padding:2px 7px;border-radius:999px;font-size:10px;font-weight:900;white-space:nowrap;color:#fff}.zk i.h{background:#6d4aa6}.zk i.n{background:#1f5aa8}.zk i.off{background:#f1eff7;color:#b4b0c4;text-decoration:line-through}
-.zk-c .st em{font-size:13px;font-weight:800}.zk-c .st em.z{color:#b4b0c4;font-weight:500}
+.zk-c .st em{font-size:13px;font-weight:800;white-space:nowrap}.zk-c .st em.z{color:#b4b0c4;font-weight:500}
 .zk-ts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:700px){.zk-ts{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .zk-t{display:flex;flex-direction:column;border-radius:12px;background:#fff;border:1px solid #e7e3f1;overflow:hidden;color:#1e1b2e;text-decoration:none;min-width:0}.zk-t .bn{display:block;aspect-ratio:2.4/1;background:linear-gradient(135deg,#c9d7f0,#e4e0ee)}.zk-t .bn img{width:100%;height:100%;object-fit:cover;display:block}
 .zk-t .tx{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px}.zk-t .nm{display:flex;align-items:center;gap:6px}.zk-t b{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zk-t .nw{flex:none;padding:1px 6px;border-radius:6px;background:#fdecec;color:#dc2626;font-size:10px;font-weight:800}
