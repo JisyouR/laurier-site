@@ -96,14 +96,14 @@ function cardSlug(c) {
 
 // ---------- データ取得 ----------
 const API_URL = (read(path.join(SRC, 'akiba2/ua/index.html')).match(/window\.API_URL = '([^']+)'/) || [])[1];
-async function getJSON(query) {
+async function getJSON(query, tries = 4) {
   if (FIXTURE_DIR) {
     const f = path.join(FIXTURE_DIR, query.replace(/[^0-9A-Za-z_-]+/g, '_') + '.json');
     if (!fs.existsSync(f)) throw new Error('テストデータがありません: ' + f);
     return JSON.parse(read(f));
   }
   let last;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < tries; i++) {
     try {
       const r = await fetch(API_URL + '?' + query, { signal: AbortSignal.timeout(120000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -192,6 +192,7 @@ async function main() {
   const yusoSheet = await getYusoSheet();
   const yusoData = yusoSheet ? null : await getJSON('api=yuso').catch(e => { console.warn('  郵送買取シートなし：', e.message); return null; });
   const masterData = await getJSON('api=master').catch(e => { console.warn('  master なし：', e.message); return null; });
+  const stockData = await getJSON('api=stock', 1).catch(e => { console.warn('  店頭在庫なし：', e.message); return null; });
 
   const sitemap = [];   // [path, lastmod, changefreq, priority]
   sitemap.push(['/', TODAY, 'daily', '1.0']);
@@ -254,6 +255,7 @@ async function main() {
       }
     }
   }
+  setupStock(shops, stockData);
   archive.updated = NOW.toISOString();
   write(path.join(OUT, 'data/card-archive.json'), JSON.stringify(archive));
 
@@ -272,6 +274,7 @@ async function main() {
   const articles = await getArticles();
   buildArticles(shops.find(x => x.dir === 'akiba2/ua/'), shops, articles, sitemap);
   buildMedia(shops.find(x => x.dir === 'akiba2/ua/'), soubaList, sitemap, articles);
+  buildStock(shops, sitemap);
   buildKaitori(shops.find(x => x.dir === 'akiba2/ua/'), sitemap);
   buildYuso(shops.find(x => x.dir === 'akiba2/ua/'), sitemap, yusoData, yusoSheet);
 
@@ -521,6 +524,17 @@ main.cp:not(.rk) { padding-top: 18px; }   /* パンくずとカード画像の�
 .cp-st span { flex: 1; min-width: 0; font-size: 12px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cp-st span.on { color: #17694a; } .cp-st span.off { color: #6b6780; }
 .cp-st a { flex: none; width: 36px; height: 36px; border-radius: 8px; background: #f1eff7; display: flex; align-items: center; justify-content: center; }
 .cp-st a svg { width: 17px; height: 17px; fill: none; stroke: #3d3a52; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-stk { margin-top: 8px; border-radius: 14px; background: #fff; border: 1px solid #e7e3f1; overflow: hidden; }
+.cp-stk .r { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 6px 0 10px; } .cp-stk .r + .r { border-top: 1px solid #f1eff7; }
+.cp-stk .r > i { flex: none; font-style: normal; padding: 2px 9px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 900; } .cp-stk i.h { background: #6d4aa6; } .cp-stk i.n { background: #1f5aa8; }
+.cp-stk .r > span { font-size: 12px; font-weight: bold; white-space: nowrap; } .cp-stk span.on { color: #17694a; } .cp-stk span.off { color: #6b6780; }
+.cp-stk em { flex: 1; min-width: 0; display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-style: normal; font-size: 11px; color: #6b6780; white-space: nowrap; }
+.cp-stk em b { padding: 2px 9px; border-radius: 999px; font-size: 12px; } .cp-stk em b.in { background: #e3f4ec; color: #17694a; } .cp-stk em b.no { background: #f1eff7; color: #6b6780; font-weight: normal; }
+.cp-stk .r > a { flex: none; width: 38px; height: 38px; border-radius: 8px; background: #f1eff7; display: flex; align-items: center; justify-content: center; }
+.cp-stk svg { width: 17px; height: 17px; fill: none; stroke: #3d3a52; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-stk p { margin: 0; padding: 8px 12px; background: #f8f6fc; border-top: 1px solid #f1eff7; font-size: 11px; color: #6b6780; line-height: 1.5; }
+.cp-stk .lk { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 12px; border-top: 1px solid #f1eff7; color: #1e1b2e; font-size: 13px; font-weight: bold; text-decoration: none; }
+.cp-stk .lk svg { stroke: #5b3db3; } .cp-stk .lk span { flex: 1; min-width: 0; } .cp-stk .lk i { font-style: normal; color: #9a96ab; font-size: 18px; }
 .cp-chart-top, .cp-sec { border-color: #e7e3f1; border-radius: 16px; padding: 14px 16px; }
 .cp-chart-top h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 16px; margin: 0 0 10px; }
 .cp-chart-top h2 small { font-size: 11.5px; font-weight: normal; color: #6b6780; }
@@ -684,6 +698,13 @@ function cardPage(s, shops, c, updated, cssPath) {
     const on = (s.store === nm) ? onHere : onOther;
     return `<div class="cp-st"><i class="${k}">${nm}</i><span class="${on ? 'on' : 'off'}">${on ? '● 買取中' : '掲載なし'}</span><a href="${map}" target="_blank" rel="noopener" aria-label="${nm}への行き方（Googleマップ）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg></a></div>`;
   }).join('');
+  // ユニアリ：店頭在庫（在庫データがあるときだけ、買取の行に枚数を足す）
+  const se = STOCK && s.dir.includes('ua') ? STOCK.map.get(c.slug) : null;
+  const stT = STOCK && s.dir.includes('ua') ? (se ? se.t : STOCK.titles.find(x => x.name === t.name)) : null;
+  const stk = STOCK && s.dir.includes('ua') ? `<div class="cp-stk" aria-label="店舗ごとの買取と在庫">` + [['本店', 'h', MAP_URL.h], ['2号店', 'n', MAP_URL.n]].map(([nm, k, map]) => {
+    const on = (s.store === nm) ? onHere : onOther, q = se ? se[k] : 0;
+    return `<div class="r"><i class="${k}">${nm}</i><span class="${on ? 'on' : 'off'}">${on ? '● 買取中' : '掲載なし'}</span><em>店頭在庫<b class="${q ? 'in' : 'no'}">${q ? q + '枚' : 'なし'}</b></em><a href="${map}" target="_blank" rel="noopener" aria-label="${nm}への行き方（Googleマップ）">${ZK_PIN}</a></div>`;
+  }).join('') + `<p>在庫は${STOCK.when}時点。販売価格は店頭でご確認ください。</p><a class="lk" href="${stT ? stT.url : '/zaiko/'}">${ZK_BOX}<span>${stT ? esc(t.name) + 'の' : 'ユニアリの'}店頭在庫を見る</span><i aria-hidden="true">›</i></a></div>` : '';
   const links = [rankUrl(s, t) ? [rankUrl(s, t), `${t.name}の当たりランキングを見る`] : null, ch ? [ch.url, `${ch.name}のカードをすべて見る（全${ch.cards.length}種）`] : null,
     s.psa && isPsa ? [base + 'psa10/', 'PSA10 高額買取ランキングを見る'] : null].filter(Boolean).concat(pg.map(g => [g.url, `${g.key}のPSA10買取価格をすべて見る（全${g.cards.length}種）`]));
   // 同じタイトルの高額カード
@@ -716,7 +737,7 @@ ${header}
       : `<div class="cp-band"><div class="cp-price" id="cpBox"><span id="cpLabel">ローリエ本舗の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
       <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>${badge}</div>`}
       <button type="button" class="cp-fav" id="cpFav" data-k="${esc(cardUrl(s, c).replace(/^\/|\/$/g, ''))}" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:46px;margin:10px 0 4px;border:1.5px solid #f0b4c0;border-radius:12px;background:#fff;color:#d6336c;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer"><span id="cpFavI" aria-hidden="true">♡</span><span id="cpFavT">お気に入りに追加</span></button>
-      <div class="cp-sts" aria-label="買取している店舗">${stRow}</div>
+      ${stk || `<div class="cp-sts" aria-label="買取している店舗">${stRow}</div>`}
       ${chart || !c.catalog ? `<section class="cp-chart cp-chart-top" aria-labelledby="cpChartH"><h2 id="cpChartH">買取価格の推移${hiLo}</h2>${chartHtml || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>` : ''}
       <a class="cp-tc" href="${tUrl}">${t.img ? `<img src="${esc(small(t.img, 720))}" alt="${esc(t.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="tx"><b>${esc(t.name)}の買取表を見る</b><small>全${sameAll.length}種のカードを掲載</small></span><span class="ar" aria-hidden="true">›</span></a>
     </div>
@@ -858,6 +879,23 @@ async function buildSouba(shops, list, sitemap) {
 
 // ---------- サイトのトップページ：値上がりカード・高額買取ランキング・人気の作品 ----------
 // 店舗どうしの価格は並べない（1枚に出すのは1店舗だけ）
+// トップページ：店舗カードのすぐ下に出す「ユニアリの店頭在庫」
+function homeStock() {
+  const list = (STOCK.news.length >= 3 ? STOCK.news : [...STOCK.map.values()].sort((a, b) => a.d < b.d ? 1 : -1)).slice(0, 10);
+  const pill = (nm, k, on) => `<i class="${k}${on ? '' : ' off'}">${nm}</i>`;
+  return `<style>.hz{margin-top:26px;padding:16px;border-radius:20px;background:#fff;box-shadow:0 6px 20px rgba(91,61,179,.10)}.hz i{font-style:normal}
+.hz-h{display:flex;align-items:center;gap:10px}.hz-ic{flex:none;width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#5b3db3,#2f63b8);display:flex;align-items:center;justify-content:center}.hz-ic svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hz-h div{flex:1;min-width:0}.hz-h h2{margin:0;font-size:17px;color:#1e1b2e}.hz-h small{display:block;font-size:11px;color:#6b6780;margin-top:1px}.hz-h em{flex:none;font-style:normal;padding:3px 9px;border-radius:999px;background:#e3f4ec;color:#17694a;font-size:11px;font-weight:800;white-space:nowrap}
+.hz-l{font-size:12px;font-weight:800;color:#3d3a52;margin:12px 0 8px}.hz-r{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.hz-r::-webkit-scrollbar{display:none}
+.hz-c{position:relative;flex:none;width:92px;display:flex;flex-direction:column;gap:5px;color:#1e1b2e;text-decoration:none}.hz-c .im{display:block;aspect-ratio:5/7;border-radius:8px;background:#f1eff7;overflow:hidden;box-shadow:0 3px 8px rgba(30,27,46,.12)}.hz-c img{width:100%;height:100%;object-fit:contain;display:block}
+.hz-c u{position:absolute;top:5px;left:5px;padding:1px 6px;border-radius:5px;background:#dc2626;color:#fff;font-size:9px;font-weight:900;text-decoration:none}.hz-c b{font-size:11px;line-height:1.35;height:2.7em;overflow:hidden}.hz-c span.p{display:flex;gap:3px}
+.hz-c i{padding:1px 6px;border-radius:999px;font-size:9px;font-weight:900;color:#fff;white-space:nowrap}.hz i.h{background:#6d4aa6}.hz i.n{background:#1f5aa8}.hz i.off{background:#f1eff7;color:#b4b0c4}
+.hz-b{margin-top:12px;height:48px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:linear-gradient(135deg,#5b3db3,#2f63b8);color:#fff !important;font-size:14px;font-weight:800;text-decoration:none}
+@media(min-width:900px){.hz{margin-top:44px;padding:24px}.hz-h h2{font-size:22px}.hz-c{width:120px}.hz-b{max-width:360px;margin-left:auto;margin-right:auto}}</style>
+<section class="hz" aria-labelledby="hz-h"><div class="hz-h"><span class="hz-ic">${ZK_BOX}</span><div><h2 id="hz-h">ユニアリの店頭在庫</h2><small>本店・2号店あわせて${STOCK.map.size.toLocaleString('ja-JP')}種</small></div><em>毎日更新</em></div>
+<p class="hz-l">${STOCK.news.length >= 3 ? '新しく入ったカード' : '在庫のあるカード'}</p><div class="hz-r">${list.map(e => `<a class="hz-c" href="${esc(e.url)}"><span class="im">${e.c.imageUrl ? `<img src="${esc(small(e.c.imageUrl, 240))}" alt="${esc(e.c.name)}" loading="lazy" decoding="async">` : ''}</span>${e.isNew ? '<u>NEW</u>' : ''}<b>${esc(e.c.name)}${e.c.rarity ? '（' + esc(e.c.rarity) + '）' : ''}</b><span class="p">${pill('本店', 'h', e.h)}${pill('2号店', 'n', e.n)}</span></a>`).join('')}</div>
+<a class="hz-b" href="/zaiko/">在庫をすべて見る ›</a></section>`;
+}
 function buildHome(shops, souba, notice) {
   const p = path.join(OUT, 'index.html');
   let h = read(p);
@@ -867,7 +905,7 @@ function buildHome(shops, souba, notice) {
   const shopTag = s => `<span class="hs-shop ${s.store === '本店' ? 'h' : 'n'}">${s.store}</span>`;
   const nameR = c => esc(c.name) + (c.rarity ? '（' + esc(c.rarity) + '）' : '');
   const priced = s => s ? s.list.filter(c => typeof c.price === 'number' && c.price > 0).sort((a, b) => b.price - a.price) : [];
-  let out = '';   // 「はじめての方へ」「抽選」のバナーはトップから外した（入口は下のタブ・メニュー・フッター・買取表ページに置く）
+  let out = STOCK ? homeStock() : '';   // 「はじめての方へ」「抽選」のバナーはトップから外した（入口は下のタブ・メニュー・フッター・買取表ページに置く）
 
   // 1) 今週の値上がりカード（相場まとめの最新の週から）：ユニオンアリーナ／ポケカのタブ
   const lat = (souba && souba.latest) || {};
@@ -931,6 +969,139 @@ function buildHome(shops, souba, notice) {
       ? `<a class="hs-nt" href="${esc(notice.url)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${inner}<i aria-hidden="true">›</i></a>` : `<div class="hs-nt">${inner}</div>`) + `</div>`);
   }
   write(p, h);
+}
+
+// ---------- 店頭在庫（ユニアリ）。POSの在庫をスプレッドシート経由で受け取る（api=stock） ----------
+// 受け取るのは ［masterのID, 本店の枚数, 2号店の枚数, 入庫日］ だけ（販売金額・原価はスプレッドシートの外に出さない）
+// 取れないとき・1週間以上古いときは、在庫ページも入口も作らない
+let STOCK = null;
+const ZK_NEW_DAYS = 3;   // 入庫からこの日数までを「新入荷」にする
+const zkHash = k => { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'k' + h.toString(36); };
+function setupStock(shops, raw) {
+  if (!raw || !Array.isArray(raw.items) || !raw.items.length) { console.log('  店頭在庫：データなし（在庫ページは作りません）'); return; }
+  const n2 = shops.find(x => x.dir === 'akiba2/ua/'), hu = shops.find(x => x.dir === 'honten/ua/');
+  if (!n2) return;
+  const upd = raw.updated && !isNaN(new Date(raw.updated)) ? new Date(raw.updated) : NOW;
+  if (NOW - upd > 7 * 864e5) { console.warn('  店頭在庫：データが1週間以上前のものです（在庫ページは作りません）'); return; }
+  const jst = new Date(upd.getTime() + 9 * 3600e3), day = jst.toISOString().slice(0, 10);
+  const from = new Date(jst.getTime() - ZK_NEW_DAYS * 864e5).toISOString().slice(0, 10);
+  const all = new Map();
+  for (const c of [...n2.list, ...(n2.retired || []), ...(n2.catalog || [])]) all.set(c.slug, c);
+  const map = new Map(), titles = new Map(); let lost = 0;
+  for (const it of raw.items) {
+    const slug = String(it[0]), h = Math.max(0, Math.floor(Number(it[1]) || 0)), n = Math.max(0, Math.floor(Number(it[2]) || 0));
+    const own = all.has(slug) ? n2 : (hu && hu.byKey.has(slug) ? hu : null);
+    if (!own) { lost++; continue; }
+    if (h + n <= 0) continue;
+    const c = own === n2 ? all.get(slug) : hu.byKey.get(slug), d = String(it[3] || '').slice(0, 10);
+    const tn = (c.title && c.title.name) || 'そのほか';
+    let t = titles.get(tn);
+    if (!t) { const src = n2.data.titles.find(x => x.name === tn) || c.title || {};
+      t = { name: tn, img: src.img || '', slug: src.urlSafe ? src.slug : zkHash(tn), kaitori: src.urlSafe && (n2.data.cards[tn] || []).length ? titleUrl(n2, src) : '', cards: [] };
+      t.url = '/zaiko/' + t.slug + '/'; titles.set(tn, t); }
+    const e = { slug, h, n, d, c, t, url: c.canon || cardUrl(own, c), isNew: !!d && d > from };
+    map.set(slug, e); t.cards.push(e);
+  }
+  if (!map.size) { console.log('  店頭在庫：サイトのカードと結びつく在庫がありません'); return; }
+  const order = e => (e.isNew ? '0' : '1') + (99999999 - Number((e.d || '0').replace(/-/g, ''))) + e.c.model;
+  for (const t of titles.values()) { t.cards.sort((a, b) => order(a) < order(b) ? -1 : 1); t.h = t.cards.filter(e => e.h).length; t.n = t.cards.filter(e => e.n).length; t.nw = t.cards.filter(e => e.isNew).length; }
+  const wd = '日月火水木金土'[jst.getUTCDay()];
+  STOCK = { map, titles: [...titles.values()].sort((a, b) => b.cards.length - a.cards.length), upd, day,
+    when: `${jst.getUTCMonth() + 1}/${jst.getUTCDate()}（${wd}）${jst.getUTCHours()}:${String(jst.getUTCMinutes()).padStart(2, '0')}`,
+    news: [...map.values()].filter(e => e.isNew).sort((a, b) => a.d < b.d ? 1 : -1) };
+  console.log(`  店頭在庫：${map.size}種（本店 ${[...map.values()].filter(e => e.h).length}／2号店 ${[...map.values()].filter(e => e.n).length}）・新入荷 ${STOCK.news.length}種・作品 ${titles.size}` +
+    (lost ? `・サイトに無いID ${lost}件` : '') + (raw.miss ? `・masterと結びつかない商品 ${raw.miss}種` : ''));
+  // ログイン中のメニューにも入口を足す
+  const mf = path.join(OUT, 'menu.js');
+  if (fs.existsSync(mf)) { const m = read(mf), k = "['本店', [[";
+    if (m.includes(k) && !m.includes('/zaiko/')) write(mf, m.replace(k, "['店頭在庫', [['ユニアリ店頭在庫（本店・2号店）', '/zaiko/']]],\n    " + k)); }
+}
+const ZK_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>';
+const ZK_BOX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>';
+const zkQty = e => [['本店', 'h', e.h], ['2号店', 'n', e.n]].map(([nm, k, q]) => `<span><i class="${k}${q ? '' : ' off'}">${nm}</i><em${q ? '' : ' class="z"'}>${q ? q + '枚' : '－'}</em></span>`).join('');
+const zkFlags = e => { const r = String(e.c.rarity || ''); return [e.isNew ? 'new' : '', /[★☆]/.test(r) ? 'star' : '', /^(SR|UR|SP|OBC)/i.test(r) ? 'sr' : '', /^AP/i.test(r) ? 'ap' : ''].filter(Boolean).join(' '); };
+const zkCard = (e, i, w) => `<a class="zk-c" href="${esc(e.url)}" data-f="${zkFlags(e)}"><span class="im">${e.c.imageUrl ? `<img src="${esc(small(e.c.imageUrl, w || 360))}" alt="${esc(e.c.name)}"${i < 6 ? '' : ' loading="lazy"'} decoding="async">` : ''}${e.isNew ? '<u>NEW</u>' : ''}</span>` +
+  `<b>${esc(e.c.name)}${e.c.rarity ? '（' + esc(e.c.rarity) + '）' : ''}</b><small>${esc(e.c.model)}</small><span class="st">${zkQty(e)}</span></a>`;
+const ZK_CSS = `<style>
+.zk{max-width:960px;margin:0 auto}.zk h1{font-size:22px;margin:4px 0 4px;color:#1e1b2e;line-height:1.4}.zk h1 small{font-size:14px;color:#6b6780;font-weight:800;margin-left:6px}.zk-lead{font-size:12.5px;color:#6b6780;margin:0 0 14px;line-height:1.7}
+.zk i,.zk em,.zk u{font-style:normal;text-decoration:none}
+.zk-bn{display:block;width:100%;height:auto;border-radius:14px;margin:0 0 14px;background:#ede9fe;box-shadow:0 6px 20px rgba(91,61,179,.10)}.zk-bn.t{aspect-ratio:2.8/1;object-fit:cover}
+.zk-nt{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #e7e3f1;font-size:12px;line-height:1.6;color:#3d3a52;margin:0 0 14px}.zk-nt svg{flex:none;width:16px;height:16px;margin-top:2px;fill:none;stroke:#1f5aa8;stroke-width:1.8;stroke-linecap:round}
+.zk-s{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-radius:12px;background:#fff;border:1px solid #d9d4e8;margin:0 0 18px}.zk-s svg{flex:none;width:18px;height:18px;fill:none;stroke:#6b6780;stroke-width:1.8;stroke-linecap:round}.zk-s input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:#1e1b2e}
+.zk-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:20px 0 10px}.zk-h h2{font-size:16px;margin:0;color:#1e1b2e}.zk-h a,.zk-h span{font-size:12.5px;font-weight:800;color:#5b3db3;text-decoration:none;white-space:nowrap}.zk-h span{color:#6b6780;font-weight:500}
+.zk-row{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 6px;scrollbar-width:none}.zk-row::-webkit-scrollbar{display:none}.zk-row .zk-c{flex:none;width:132px}
+.zk-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:700px){.zk-g{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
+.zk-c{position:relative;display:flex;flex-direction:column;border-radius:12px;background:#fff;border:1px solid #e7e3f1;overflow:hidden;color:#1e1b2e;text-decoration:none;min-width:0}
+.zk-c .im{position:relative;display:block;aspect-ratio:5/7;background:#f1eff7}.zk-c .im img{width:100%;height:100%;object-fit:contain;display:block}.zk-c u{position:absolute;top:6px;left:6px;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:10px;font-weight:900}
+.zk-c b{font-size:13px;line-height:1.4;margin:8px 10px 0;height:2.8em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.zk-c small{font-size:11px;color:#6b6780;margin:4px 10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zk-c .st{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 10px 10px}.zk-c .st span{display:flex;align-items:center;gap:5px;min-width:0}.zk-row .zk-c .st{grid-template-columns:1fr;gap:3px}.zk-row .zk-c .st span{justify-content:space-between}.zk-row .zk-c b{font-size:11.5px;margin:6px 8px 0}.zk-row .zk-c small{margin:3px 8px 0;font-size:10px}.zk-row .zk-c .st{margin:5px 8px 8px}
+.zk-c .st i,.zk-t i,.zk-go i{padding:2px 7px;border-radius:999px;font-size:10px;font-weight:900;white-space:nowrap;color:#fff}.zk i.h{background:#6d4aa6}.zk i.n{background:#1f5aa8}.zk i.off{background:#f1eff7;color:#b4b0c4;text-decoration:line-through}
+.zk-c .st em{font-size:13px;font-weight:800}.zk-c .st em.z{color:#b4b0c4;font-weight:500}
+.zk-ts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:700px){.zk-ts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.zk-t{display:flex;flex-direction:column;border-radius:12px;background:#fff;border:1px solid #e7e3f1;overflow:hidden;color:#1e1b2e;text-decoration:none;min-width:0}.zk-t .bn{display:block;aspect-ratio:2.4/1;background:linear-gradient(135deg,#c9d7f0,#e4e0ee)}.zk-t .bn img{width:100%;height:100%;object-fit:cover;display:block}
+.zk-t .tx{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px}.zk-t .nm{display:flex;align-items:center;gap:6px}.zk-t b{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zk-t .nw{flex:none;padding:1px 6px;border-radius:6px;background:#fdecec;color:#dc2626;font-size:10px;font-weight:800}
+.zk-t .ct{display:flex;gap:8px;font-size:11px;font-weight:800;flex-wrap:wrap}.zk-t .ct span{display:flex;align-items:center;gap:3px}
+.zk-f{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}.zk-f::-webkit-scrollbar{display:none}.zk-f button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid #d9d4e8;background:#fff;color:#1e1b2e;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}.zk-f button[aria-pressed=true]{background:#1e1b2e;border-color:#1e1b2e;color:#fff}
+.zk-lk{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border-radius:14px;background:#fff;border:1px solid #e7e3f1;color:#1e1b2e;font-size:13.5px;font-weight:800;text-decoration:none;margin-top:14px}.zk-lk svg{flex:none;width:18px;height:18px;fill:none;stroke:#5b3db3;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.zk-lk span{flex:1;min-width:0}.zk-lk:after{content:"›";color:#9a96ab;font-size:20px}
+.zk-go{border-radius:16px;background:#fff;border:1px solid #e7e3f1;padding:14px 16px;margin-top:14px}.zk-go b{display:block;font-size:14px}.zk-go p{font-size:12px;line-height:1.6;color:#6b6780;margin:6px 0 10px}.zk-go div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.zk-go a{height:46px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:#fff;border:1px solid #d9d4e8;color:#1e1b2e;font-size:13px;font-weight:800;text-decoration:none}.zk-go svg{width:15px;height:15px;fill:none;stroke:#3d3a52;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.zk-none{font-size:13px;color:#6b6780;background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:18px;text-align:center}
+</style>`;
+const zkNotice = () => `<p class="zk-nt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>${STOCK.when}時点</b>の在庫です。1日1回の更新のため、店頭で売り切れの場合があります。</span></p>`;
+const zkGo = () => `<div class="zk-go"><b>価格は店頭でご確認ください</b><p>販売価格は、在庫のある店舗の店頭でご確認ください。</p><div><a href="${MAP_URL.h}" target="_blank" rel="noopener"><i class="h">本店</i>${ZK_PIN}行き方</a><a href="${MAP_URL.n}" target="_blank" rel="noopener"><i class="n">2号店</i>${ZK_PIN}行き方</a></div></div>`;
+function buildStock(shops, sitemap) {
+  if (!STOCK) return;
+  const s = shops.find(x => x.dir === 'akiba2/ua/'), css = writeSharedCss(s), total = STOCK.map.size;
+  const top = '/zaiko/', OG = ORIGIN + '/img/ogp.jpg';
+  // 検索用のデータ（最初に検索したときだけ読み込む）
+  write(path.join(OUT, 'zaiko/data.json'), JSON.stringify([...STOCK.map.values()].map(e => [e.url, e.c.name, e.c.rarity || '', e.c.model || '', e.c.imageUrl ? small(e.c.imageUrl, 360) : '', e.h, e.n, e.isNew ? 1 : 0, e.t.name])));
+  const tile = t => `<a class="zk-t" href="${t.url}"><span class="bn">${t.img ? `<img src="${esc(small(t.img, 480))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span><span class="tx"><span class="nm"><b>${esc(t.name)}</b>${t.nw ? `<span class="nw">新入荷 ${t.nw}</span>` : ''}</span>` +
+    `<span class="ct"><span><i class="h${t.h ? '' : ' off'}">本店</i>${t.h ? t.h + '種' : '－'}</span><span><i class="n${t.n ? '' : ' off'}">2号店</i>${t.n ? t.n + '種' : '－'}</span></span></span></a>`;
+  const news = STOCK.news.slice(0, 12);
+  const JS = `(function(){var inp=document.getElementById('zkQ'),res=document.getElementById('zkRes'),rest=document.getElementById('zkRest'),D=null,ld=null;
+function e(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function nz(s){return String(s||'').toLowerCase().replace(/[\\u3041-\\u3096]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)}).replace(/[\\s\\u3000・\\-\\/]/g,'')}
+function q(n,k){return '<span><i class="'+k+(n?'':' off')+'">'+(k==='h'?'本店':'2号店')+'</i><em'+(n?'':' class="z"')+'>'+(n?n+'枚':'－')+'</em></span>'}
+function run(){var v=nz(inp.value);if(!v){res.hidden=true;rest.hidden=false;return}rest.hidden=true;res.hidden=false;
+if(!D){res.innerHTML='<p class="zk-none">読み込んでいます…</p>';return}
+var m=D.filter(function(x){return nz(x[1]+x[3]+x[8]).indexOf(v)>=0}).slice(0,60);
+res.innerHTML=m.length?'<div class="zk-g">'+m.map(function(x){return '<a class="zk-c" href="'+e(x[0])+'"><span class="im">'+(x[4]?'<img src="'+e(x[4])+'" alt="" loading="lazy">':'')+(x[7]?'<u>NEW</u>':'')+'</span><b>'+e(x[1])+(x[2]?'（'+e(x[2])+'）':'')+'</b><small>'+e(x[3])+'</small><span class="st">'+q(x[5],'h')+q(x[6],'n')+'</span></a>'}).join('')+'</div>':'<p class="zk-none">在庫が見つかりませんでした。</p>'}
+function load(){if(ld)return;ld=fetch('/zaiko/data.json').then(function(r){return r.json()}).then(function(j){D=j;run()}).catch(function(){ld=null})}
+inp.addEventListener('focus',load);inp.addEventListener('input',function(){load();run()});})();`;
+  const body = ZK_CSS + `<div class="zk"><h1>ユニアリの店頭在庫</h1><p class="zk-lead">ローリエ本舗（秋葉原）の本店・2号店にあるユニオンアリーナのシングルカードを、まとめて探せます（全${total.toLocaleString('ja-JP')}種）。</p>
+<picture><source srcset="/img/hero.webp" type="image/webp"><img class="zk-bn" src="/img/hero.jpg" width="1600" height="798" alt="秋葉原のトレカ販売・買取専門店 ローリエ本舗"></picture>
+${zkNotice()}
+<label class="zk-s"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="zkQ" placeholder="カード名・型番で在庫を探す" aria-label="カード名・型番で在庫を探す" autocomplete="off"></label>
+<div id="zkRes" hidden></div><div id="zkRest">
+${news.length ? `<div class="zk-h"><h2>新しく入ったカード</h2><span>直近${ZK_NEW_DAYS}日・${STOCK.news.length}種</span></div><div class="zk-row">${news.map((e, i) => zkCard(e, i, 280)).join('')}</div>` : ''}
+<div class="zk-h"><h2>作品から探す</h2><span>在庫の多い順</span></div><div class="zk-ts">${STOCK.titles.map(tile).join('')}</div>
+<a class="zk-lk" href="${s.base}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>ユニアリの買取表を見る</span></a>
+${zkGo()}</div></div>`;
+  const crumbs = [['TOP', '/'], ['ユニアリの店頭在庫', top]];
+  write(path.join(OUT, 'zaiko/index.html'), rankShell(s, css, { title: `ユニオンアリーナ 店頭在庫（シングルカード）｜秋葉原 ローリエ本舗`,
+    desc: `秋葉原のローリエ本舗（本店・2号店）にあるユニオンアリーナのシングルカード在庫を、作品ごとに確認できます。全${total}種・毎日更新。`, url: top, image: OG, crumbs, body, script: JS,
+    ld: [crumbsLd(crumbs), { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'ユニオンアリーナ 店頭在庫', url: ORIGIN + top, publisher: { '@type': 'Organization', name: 'ローリエ本舗' } }] }));
+  sitemap.push([top, STOCK.day, 'daily', '0.7']);
+  const FJS = `(function(){var f=document.getElementById('zkF');if(!f)return;f.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var k=b.getAttribute('data-k'),n=0;
+[].forEach.call(f.children,function(x){x.setAttribute('aria-pressed',x===b)});
+[].forEach.call(document.querySelectorAll('#zkG .zk-c'),function(a){var on=!k||(' '+a.getAttribute('data-f')+' ').indexOf(' '+k+' ')>=0;a.style.display=on?'':'none';if(on)n++});
+document.getElementById('zkNone').hidden=n>0});})();`;
+  for (const t of STOCK.titles) {
+    const cnt = k => t.cards.filter(e => (' ' + zkFlags(e) + ' ').includes(' ' + k + ' ')).length;
+    const chips = [['', 'すべて', t.cards.length], ['new', '新入荷', cnt('new')], ['star', 'パラレル（★）', cnt('star')], ['sr', 'SR以上', cnt('sr')], ['ap', 'AP', cnt('ap')]].filter(([k, , n]) => !k || (n && n < t.cards.length));
+    const cr = [['TOP', '/'], ['ユニアリの店頭在庫', top], [t.name, t.url]];
+    const tb = ZK_CSS + `<div class="zk">${t.img ? `<img class="zk-bn t" src="${esc(small(t.img, 960))}" alt="${esc(t.name)}" decoding="async" onerror="this.remove()">` : ''}<h1>${esc(t.name)}<small>在庫 ${t.cards.length}種</small></h1>
+${zkNotice()}
+${chips.length > 1 ? `<div class="zk-f" id="zkF" role="group" aria-label="絞り込み">${chips.map(([k, l, n], i) => `<button type="button" data-k="${k}" aria-pressed="${i === 0}">${l} ${n}</button>`).join('')}</div>` : ''}
+<div class="zk-g" id="zkG">${t.cards.map((e, i) => zkCard(e, i)).join('')}</div><p class="zk-none" id="zkNone" hidden>当てはまる在庫がありません。</p>
+${t.kaitori ? `<a class="zk-lk" href="${t.kaitori}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>${esc(t.name)}の買取表を見る</span></a>` : ''}
+<a class="zk-lk" href="${top}">${ZK_BOX}<span>ほかの作品の在庫を見る</span></a>
+${zkGo()}</div>`;
+    write(path.join(OUT, 'zaiko', t.slug, 'index.html'), rankShell(s, css, { title: `${withAlias(t.name)} 店頭在庫（ユニオンアリーナ）｜秋葉原 ローリエ本舗`,
+      desc: `ユニオンアリーナ「${t.name}」のシングルカード店頭在庫（${t.cards.length}種）。秋葉原のローリエ本舗 本店・2号店の在庫を毎日更新しています。`, url: t.url, image: t.img || OG, crumbs: cr, body: tb, script: FJS, ld: [crumbsLd(cr)] }));
+    if (/^[0-9A-Za-z_-]+$/.test(t.slug)) sitemap.push([t.url, STOCK.day, 'daily', '0.5']);
+  }
+  console.log(`  店頭在庫ページ：${STOCK.titles.length + 1}件`);
 }
 
 // ---------- お知らせ（トップに1行）。スプレッドシートの1行目は見出し［表示｜お知らせ｜リンク］ ----------
@@ -1027,6 +1198,8 @@ function buildMedia(s, souba, sitemap, articles = []) {
     `<a class="md-it" data-k="souba" href="${artUrl(a.id)}"><span class="md-th ph" aria-hidden="true">相場</span><span class="md-b"><span class="md-tg"><i class="md-c souba">相場</i></span><b>${esc(a.title)}</b><small>1週間の値上がり・値下がりのまとめ</small></span></a>` })))
     .concat(articles.map(a => ({ t: new Date(a.publish_at).getTime(), html:
     `<a class="md-it" data-k="art" href="${artPath(a)}">${mediaImg(a.thumb, 240) ? `<span class="md-th wide"><img src="${esc(mediaImg(a.thumb, 240))}" alt="" loading="lazy" decoding="async"></span>` : '<span class="md-th ph" aria-hidden="true">記事</span>'}<span class="md-b"><span class="md-tg"><i class="md-c art">${esc(a.category || '記事')}</i></span><b>${esc(a.title)}</b>${a.summary ? `<small>${esc(a.summary)}</small>` : ''}</span></a>` })))
+    .concat(STOCK && STOCK.news.length ? [{ t: STOCK.upd.getTime(), html:
+    `<a class="md-it" data-k="stock" href="/zaiko/"><span class="md-th ph" aria-hidden="true" style="color:#17694a;background:#e3f4ec">入荷</span><span class="md-b"><span class="md-tg"><i class="md-c" style="background:#17694a">入荷</i></span><b>ユニアリ 新しく入ったカード ${STOCK.news.length}種</b><small>${esc([...new Set(STOCK.news.map(e => e.t.name))].slice(0, 2).join('・'))}${new Set(STOCK.news.map(e => e.t.name)).size > 2 ? ' ほか' : ''}｜本店・2号店の店頭在庫</small></span></a>` }] : [])
     .sort((a, b) => b.t - a.t);
   const dayOf = t => { const j = new Date(t + 9 * 3600e3); return `${j.getUTCMonth() + 1}/${j.getUTCDate()}（${wd[j.getUTCDay()]}）`; };
   let feed = '', last = '';
@@ -1494,7 +1667,7 @@ body{padding-bottom:calc(59px + env(safe-area-inset-bottom))}
 const LOGO_NIGO = 'https://lh3.googleusercontent.com/d/1JBOHLtRleuL3gpA8oEtqXmVEiFSDmZIJ=w480-rw';   // 2号店のロゴ（2号店の買取表トップで出しているものと同じ画像）
 function addChrome() {
   let n = 0;
-  const kindOf = u => u === '/' ? 'home' : /^\/favorites\//.test(u) ? 'fav' : /^\/chusen\//.test(u) ? 'lot' : /^\/media\//.test(u) ? 'media' : /^\/(mypage|login)\//.test(u) ? 'my' : /^\/kaitori\//.test(u) ? 'kaitori' : '';
+  const kindOf = u => u === '/' ? 'home' : /^\/favorites\//.test(u) ? 'fav' : /^\/chusen\//.test(u) ? 'lot' : /^\/media\//.test(u) ? 'media' : /^\/(mypage|login)\//.test(u) ? 'my' : /^\/kaitori\//.test(u) ? 'kaitori' : /^\/zaiko\//.test(u) ? 'zaiko' : '';
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const f = path.join(d, e.name);
     if (e.isDirectory()) walk(f);
@@ -1505,14 +1678,14 @@ function addChrome() {
       const k = kindOf(u);
       const cur = x => x === k ? ' aria-current="page"' : '';
       const tab = `<nav class="g-tab" aria-label="メインメニュー">${TABS.map(([x, l, href]) => `<a href="${href}"${cur(x)}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[x]}</svg>${l}</a>`).join('')}</nav>`;
-      const pc = `<nav class="g-pc" aria-label="メニュー">${PC_NAV.map(([x, l, href]) => `<a href="${href}"${cur(x)}>${l}</a>`).join('')}</nav>`;
+      const pc = `<nav class="g-pc" aria-label="メニュー">${(STOCK ? [PC_NAV[0], ['zaiko', '店頭在庫', '/zaiko/'], ...PC_NAV.slice(1)] : PC_NAV).map(([x, l, href]) => `<a href="${href}"${cur(x)}>${l}</a>`).join('')}</nav>`;
       // 左上のロゴ：文字ではなくロゴの画像にする。2号店（/akiba2/）のページは青い2号店のロゴ、それ以外は紫のロゴ
       { const n2 = /^\/akiba2\//.test(u);
         const img = n2 ? `<img src="${LOGO_NIGO}" alt="ローリエ本舗 AKIHABARA 2号店"` : `<img src="/img/logo-honten.png" alt="ローリエ本舗 AKIHABARA" width="296" height="100"`;
         h = h.replace(/(<a class="g-brand"[^>]*>)<span class="g-word">ローリエ本舗<\/span>(<\/a>)/, `$1${img} style="height:100%;width:auto;max-width:min(220px,40vw);object-fit:contain;object-position:left center" onerror="this.outerHTML='<span class=\\'g-word\\'>ローリエ本舗</span>'">$2`); }
       h = h.replace(/(<header class="g-head">[\s\S]*?)(<div class="g-nav">)/, (m, a, b) => a + pc + b)
         .replace(/(<div class="ad">[^<]*<br>13:00〜20:00)(<\/div>)/g, '$1（水曜定休）$2')
-        .replace(/(<small class="g-copy">)/, '$1<a href="/chusen/" style="color:inherit;text-decoration:underline">抽選・予約情報</a>　<a href="/media/" style="color:inherit;text-decoration:underline">メディア</a>　')
+        .replace(/(<small class="g-copy">)/, '$1<a href="/chusen/" style="color:inherit;text-decoration:underline">抽選・予約情報</a>　<a href="/media/" style="color:inherit;text-decoration:underline">メディア</a>　' + (STOCK ? '<a href="/zaiko/" style="color:inherit;text-decoration:underline">ユニアリ店頭在庫</a>　' : ''))
         .replace('</head>', CHROME_CSS + '\n</head>')   // 見た目の指定は先頭に置く（下に置くと、読み込みの途中で上のメニューが素の文字で一瞬見えてしまう）
         .replace('</body>', tab + '\n</body>');
       fs.writeFileSync(f, h); n++;
