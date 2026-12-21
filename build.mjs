@@ -533,6 +533,16 @@ main.cp:not(.rk) { padding-top: 18px; }   /* パンくずとカード画像の�
 .cp-st span { flex: 1; min-width: 0; font-size: 12px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cp-st span.on { color: #17694a; } .cp-st span.off { color: #6b6780; }
 .cp-st a { flex: none; width: 36px; height: 36px; border-radius: 8px; background: #f1eff7; display: flex; align-items: center; justify-content: center; }
 .cp-st a svg { width: 17px; height: 17px; fill: none; stroke: #3d3a52; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-price.cp-off.cp-nq { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 18px; border: 1.5px solid #d9d4e8; border-radius: 18px; background: #fff; text-align: left; }
+.cp-price.cp-off.cp-nq > span { padding: 2px 9px; border-radius: 999px; background: #f1eff7; color: #6b6780; font-size: 11px; font-weight: bold; }
+.cp-price.cp-off.cp-nq > b { color: #1e1b2e; font-size: 22px; line-height: 1.35; }
+.cp-price.cp-off.cp-nq > small { margin: 0; font-size: 12.5px; line-height: 1.7; color: #3d3a52; }
+.cp-price .cp-prev { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #f8f6fc; }
+.cp-prev i { flex: 1; min-width: 0; font-style: normal; font-size: 12px; color: #6b6780; line-height: 1.5; } .cp-prev u { display: block; text-decoration: none; font-size: 11px; } .cp-prev em { font-style: normal; font-size: 20px; font-weight: 900; color: #1e1b2e; white-space: nowrap; }
+.cp-flow ol { list-style: none; margin: 10px 0 12px; padding: 0; counter-reset: fl; display: grid; gap: 10px; }
+.cp-flow li { counter-increment: fl; position: relative; padding-left: 34px; min-height: 24px; } .cp-flow li:before { content: counter(fl); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 999px; background: #ede9fe; color: #5b3db3; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.cp-flow li b { display: block; font-size: 13.5px; } .cp-flow li span { display: block; font-size: 12px; color: #6b6780; margin-top: 1px; line-height: 1.5; }
+.cp-flow > a { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 12px; border: 1px solid #d9d4e8; color: #1e1b2e; font-size: 13px; font-weight: bold; text-decoration: none; }
 .cp-stk { margin-top: 8px; border-radius: 14px; background: #fff; border: 1px solid #e7e3f1; overflow: hidden; }
 .cp-stk .r { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 6px 0 10px; } .cp-stk .r + .r { border-top: 1px solid #f1eff7; }
 .cp-stk .r > i { flex: none; font-style: normal; padding: 2px 9px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 900; } .cp-stk i.h { background: #6d4aa6; } .cp-stk i.n { background: #1f5aa8; }
@@ -720,6 +730,12 @@ function cardPage(s, shops, c, updated, cssPath) {
   const sameAll = s.data.cards[t.name] || [];
   const rel = sameAll.filter(x => x !== c && x.slug !== c.slug)
     .sort((a, b) => (typeof b.price === 'number' ? b.price : -1) - (typeof a.price === 'number' ? a.price : -1)).slice(0, 20);
+  // 買取表に載っていないカード：ほかに見るものを足す（APカードはほかの作品のAP、キャラのカードは同じキャラのほかのカード）
+  let more = [], moreH = '', moreU = '';
+  if (R && isUa) {
+    if (isAP(c.rarity)) { more = s.list.filter(x => isAP(x.rarity) && x.title.name !== t.name && typeof x.price === 'number').sort((a, b) => b.price - a.price).slice(0, 12); moreH = 'ほかの作品のAPカード'; }
+    else if (ch) { more = ch.cards.filter(x => x.slug !== c.slug).slice(0, 12); moreH = ch.name + 'のほかのカード'; moreU = ch.url; }
+  }
   let head = cardHead(tpl, { title, desc: descA, url: c.canon || url, image: c.imageUrl ? small(c.imageUrl, 600) : '', cssPath,
     ld: crumbsLd([['TOP', '/'], [page, base], [t.name + ' 買取表', tUrl], [nameR, url]]) });
   if (c.noindex) head = head.replace('</head>', '<meta name="robots" content="noindex,follow">\n</head>');
@@ -740,22 +756,24 @@ ${header}
       <p class="cp-tags">${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${isPsa ? '<span>PSA10</span>' : ''}<span>${esc(s.short || 'ポケカ')}</span></p>
     </div>
     <div class="cp-buy">
-      ${c.catalog ? `<div class="cp-price cp-off" id="cpBox"><span id="cpLabel">現在は買取表に掲載していません</span><b id="cpPrice">店頭で査定します</b><small id="cpOffNote">お持ちの方は、店頭へお持ち込みください。買取価格をその場でお伝えします。</small></div>`
-      : R ? `<div class="cp-price cp-off" id="cpBox"><span id="cpLabel">現在は買取表に掲載していません</span><b id="cpPrice">最終 ${esc(lastStr || '—')}</b><small id="cpOffNote">${jdate(c.lastDate)}時点の買取価格です。お持ちの方は店頭で査定します。</small></div>
-      <p class="cp-upd" id="cpUpd">${jdate(c.lastDate)} まで掲載</p>`
+      ${R ? `<div class="cp-price cp-off cp-nq" id="cpBox"><span id="cpLabel">いまは買取表に掲載なし</span><b id="cpPrice">店頭で査定します</b><small id="cpOffNote">お持ちの方は、本店・2号店どちらでも査定できます（予約不要）。価格は、カードの状態と相場を見てその場でお伝えします。${!c.catalog && lastStr ? `<span class="cp-prev"><i>前回の買取価格<u>${jdate(c.lastDate)} まで掲載</u></i><em>${esc(lastStr)}</em></span>` : ''}</small></div>`
       : `<div class="cp-band"><div class="cp-price" id="cpBox"><span id="cpLabel">ローリエ本舗の買取価格</span><b id="cpPrice">${esc(priceStr)}</b></div>
       <p class="cp-upd" id="cpUpd">${jdate(updated)} 更新</p>${badge}</div>`}
       <button type="button" class="cp-fav" id="cpFav" data-k="${esc(cardUrl(s, c).replace(/^\/|\/$/g, ''))}" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:46px;margin:10px 0 4px;border:1.5px solid #f0b4c0;border-radius:12px;background:#fff;color:#d6336c;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer"><span id="cpFavI" aria-hidden="true">♡</span><span id="cpFavT">お気に入りに追加</span></button>
       ${stk || `<div class="cp-sts" aria-label="買取している店舗">${stRow}</div>`}
-      ${chart || !c.catalog ? `<section class="cp-chart cp-chart-top" aria-labelledby="cpChartH"><h2 id="cpChartH">買取価格の推移${hiLo}</h2>${chartHtml || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>` : ''}
+      ${chart || !c.catalog ? `<section class="cp-chart cp-chart-top" aria-labelledby="cpChartH"><h2 id="cpChartH">${R ? 'これまでの買取価格' : '買取価格の推移'}${hiLo}</h2>${chartHtml || '<p>まだ推移の記録がありません。毎日の買取価格を記録しています。</p>'}${moveTxt ? `<p>${esc(moveTxt)}</p>` : ''}</section>` : ''}
       <a class="cp-tc" href="${tUrl}">${t.img ? `<img src="${esc(small(t.img, 720))}" alt="${esc(t.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="tx"><b>${esc(t.name)}の買取表を見る</b><small>全${sameAll.length}種のカードを掲載</small></span><span class="ar" aria-hidden="true">›</span></a>
     </div>
   </div>
-  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">同じ作品のカードの買取価格</h2><a href="${tUrl}">すべて見る ›</a></div>
+  ${rel.length ? `<section class="cp-same" aria-labelledby="cpSameH"><div class="cp-same-h"><h2 id="cpSameH">${R ? esc(t.name) + 'で、いま買取中のカード' : '同じ作品のカードの買取価格'}</h2><a href="${tUrl}">すべて見る ›</a></div>
     <div class="cp-strip">${rel.map(x => `<a href="${cardUrl(s, x)}"><span class="im">${x.imageUrl ? `<img src="${esc(small(x.imageUrl, 200))}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : ''}</span>` +
       `<span class="n">${esc(x.name)}${x.rarity ? '（' + esc(x.rarity) + '）' : ''}</span><b>${esc(fmtPrice(x.price) || '要問い合わせ')}</b></a>`).join('')}` +
       `<a class="all" href="${tUrl}"><span>${esc(t.name)}</span><b>全${sameAll.length}種を見る ›</b></a></div>${links.length ? `<div class="cp-lk">${links.map(([u, l]) => `<a href="${u}"><span>${esc(l)}</span><i aria-hidden="true">›</i></a>`).join('')}</div>` : ''}</section>` : ''}
   ${!rel.length && links.length ? `<div class="cp-lk" style="margin-top:18px">${links.map(([u, l]) => `<a href="${u}"><span>${esc(l)}</span><i aria-hidden="true">›</i></a>`).join('')}</div>` : ''}
+  ${more.length ? `<section class="cp-same" aria-labelledby="cpMoreH"><div class="cp-same-h"><h2 id="cpMoreH">${esc(moreH)}</h2>${moreU ? `<a href="${moreU}">すべて見る ›</a>` : ''}</div>
+    <div class="cp-strip">${more.map(x => `<a href="${cardUrl(s, x)}"><span class="im">${x.imageUrl ? `<img src="${esc(small(x.imageUrl, 200))}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : ''}</span>` +
+      `<span class="n">${esc(isAP(x.rarity) ? titleName(x) : x.name + (x.rarity ? '（' + x.rarity + '）' : ''))}</span><b>${esc(fmtPrice(x.price) || '店頭で査定')}</b></a>`).join('')}</div></section>` : ''}
+  ${R ? `<section class="cp-sec cp-flow"><h2>査定の流れ</h2><ol><li><b>お店に持ち込む</b><span>予約不要。本店・2号店どちらでも査定できます</span></li><li><b>その場で査定</b><span>カードの状態と相場を見て、価格をお伝えします</span></li><li><b>現金でお支払い</b><span>金額に納得いただけたら、その場でお支払いします（高額の場合は振込）</span></li></ol><a href="/kaitori/">買取の流れ・必要なものを見る ›</a></section>` : ''}
   <section class="cp-sec"><h2>カード情報</h2><table class="cp-tbl">
     <tr><th>カード名</th><td>${esc(c.name)}</td></tr>
     ${als.length ? `<tr><th>別の呼び方</th><td>${als.map(esc).join('／')}</td></tr>` : ''}
@@ -766,6 +784,7 @@ ${header}
     ${c.model ? `<tr><th>型番</th><td>${esc(c.model)}</td></tr>` : ''}
     <tr><th>収録・区分</th><td><a href="${tUrl}">${esc(isUa ? withAlias(t.name) : t.name)}</a></td></tr>
     <tr><th>買取店舗</th><td>${esc(shop)}</td></tr>
+    ${STOCK && isUa ? `<tr><th>店頭在庫</th><td>${se ? [se.h ? '本店に' + se.h + '枚' : '', se.n ? '2号店に' + se.n + '枚' : ''].filter(Boolean).join('・') + '（' + STOCK.when + '時点）' : 'なし'}</td></tr>` : ''}
     <tr><th>買取価格</th><td><b id="cpPrice2">${c.catalog ? '掲載なし（店頭で査定）' : R ? '掲載なし（最終 ' + esc(lastStr || '—') + '・' + jdate(c.lastDate) + '時点）' : esc(priceStr)}</b></td></tr>
   </table></section>
   <section class="cp-sec cp-note"><h2>買取について</h2><ul>${notice}</ul></section>
