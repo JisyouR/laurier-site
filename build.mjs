@@ -2029,13 +2029,13 @@ async function buildLottery(s, sitemap) {
   <div class="lt-foot">${x.method ? `<span>${esc(x.method)}</span>` : ''}${x.area ? `<span>${esc(x.area)}</span>` : ''}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener nofollow">応募ページ ↗</a>` : ''}</div>
 </article>`;
   const grid = (list, hide) => `<div class="lt-grid">${list.map(x => card(x, hide)).join('\n')}</div>`;
-  const sec = (id, h, list, empty) => `<section id="${id}"><h2>${h}<small>${list.length}件</small></h2>${list.length ? grid(list) : `<p class="lt-empty">${empty}</p>`}</section>`;
+  const sec = (id, h, list, empty) => `<section id="${id}"><h2>${h}<small>${list.length}件</small></h2>${grid(list)}${empty ? `<p class="lt-empty" data-m="${empty}"${list.length ? ' hidden' : ''}>${empty}</p>` : ''}</section>`;
   const CSS = `<style>
 .lt-wrap{max-width:960px;margin:0 auto}.lt-wrap h1{font-size:21px;line-height:1.45;margin:4px 0 6px;color:#1e1b2e}.lt-lead{font-size:13px;line-height:1.8;color:#6b6780;margin:0 0 12px}
 .lt-nav{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid #e7e3f1}.lt-nav a{padding:8px 14px;font-size:13.5px;font-weight:800;color:#6b6780;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-2px}.lt-nav a.on{color:#6d4aa6;border-color:#6d4aa6}
 .lt-f{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}.lt-f button{flex:none;height:34px;padding:0 14px;border:1.5px solid #d9d4e8;border-radius:999px;background:#fff;color:#1e1b2e;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer}.lt-f button.on{background:#6d4aa6;border-color:#6d4aa6;color:#fff}
 .lt-wrap h2{font-size:17px;margin:18px 0 10px;color:#1e1b2e}.lt-wrap h2 small{font-size:12px;color:#9a96ab;margin-left:8px;font-weight:700}
-.lt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.lt-wrap [hidden]{display:none!important}.lt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
 .lt{background:#fff;border:1px solid #e7e3f1;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 8px rgba(109,74,166,.05)}
 .lt-top{display:flex;justify-content:space-between;align-items:center}.lt-g{font-size:11px;font-weight:800;color:#6d4aa6;background:#ede9fe;padding:2px 9px;border-radius:999px}
 .lt-st{font-size:12px;font-weight:900;color:#2e9e75}.lt-st.soon{color:#dc2626}.lt-st.up{color:#2f63b8}.lt-st.end{color:#9a96ab}
@@ -2058,19 +2058,29 @@ async function buildLottery(s, sitemap) {
 .lt-day ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lt-day li{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e7e3f1;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6}.lt-day li .lt-th{width:48px;height:48px}.lt-day li>div{min-width:0}.lt-day li a{color:#1e1b2e;font-weight:800;text-decoration:none}.lt-day li small{display:block;color:#6b6780;font-size:12px}.lt-day li i{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;margin-right:6px}.lt-day li i.e{background:#fdeaea;color:#dc2626}.lt-day li i.s{background:#e8eefb;color:#2f63b8}
 .lt-links{display:flex;flex-wrap:wrap;gap:6px}.lt-links a{font-size:12.5px;font-weight:700;color:#3d3a52;background:#fff;border:1px solid #e7e3f1;border-radius:999px;padding:6px 12px;text-decoration:none}
 </style>`;
-  const STATUS_JS = `(function(){var now=Date.now();[].forEach.call(document.querySelectorAll('.lt'),function(a){var s=Date.parse(a.getAttribute('data-s')),e=Date.parse(a.getAttribute('data-e')),t=a.querySelector('.lt-st'),d;
-if(s>now){d=Math.ceil((s-now)/864e5);t.textContent=d<=1?'まもなく開始':'開始まで'+d+'日';t.className='lt-st up'}
-else if(e<now){t.textContent='受付終了';t.className='lt-st end';a.classList.add('is-end')}
-else if(isNaN(e)){t.textContent='受付中'}
-else{d=Math.floor((e-now)/864e5);t.textContent=d<1?'本日締切':'あと'+d+'日';if(d<3)t.className='lt-st soon'}});
-var f=document.getElementById('ltF');if(f)f.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var g=b.getAttribute('data-g');[].forEach.call(f.children,function(x){x.classList.toggle('on',x===b)});
-[].forEach.call(document.querySelectorAll('.lt'),function(a){a.style.display=!g||a.getAttribute('data-g')===g?'':'none'});
-[['open','受付中の抽選はありません。'],['upcoming','これから始まる抽選はまだありません。'],['closed','']].forEach(function(o){var sc=document.getElementById(o[0]);if(!sc)return;
-var all=sc.querySelectorAll('.lt'),n=0;[].forEach.call(all,function(a){if(a.style.display!=='none')n++});
-var sm=sc.querySelector('h2 small');if(sm)sm.textContent=n+'件';
-var m=sc.querySelector('.lt-fe');if(!m&&all.length){m=document.createElement('p');m.className='lt-empty lt-fe';sc.appendChild(m)}
-if(m){m.textContent=(b.textContent||'')+'の'+o[1];m.hidden=!(g&&n===0&&o[1])}
-sc.hidden=!!(g&&n===0&&!o[1])})});})();`;
+  // 受付中／開始前／終了は、見ている人の時計で判定し直す（サイトの作り直しが遅れても、締切を過ぎた抽選が「受付中」に残らない）
+  const STATUS_JS = `(function(){var now=Date.now(),q=function(r,c){return [].slice.call(r.querySelectorAll(c))},$=function(i){return document.getElementById(i)},cards=q(document,'.lt'),cur='',curN='';
+var day=function(t){return Math.floor((t+324e5)/864e5)};
+cards.forEach(function(a){var s=Date.parse(a.getAttribute('data-s')),e=Date.parse(a.getAttribute('data-e')),t=a.querySelector('.lt-st'),d;a._s=s;a._e=e;
+if(s>now){a._p='upcoming';d=day(s)-day(now);t.textContent=d<1?'本日開始':'開始まで'+d+'日';t.className='lt-st up'}
+else if(e<now){a._p='closed';t.textContent='受付終了';t.className='lt-st end';a.classList.add('is-end')}
+else if(isNaN(e)){a._p='open';t.textContent='受付中'}
+else{a._p='open';d=day(e-1)-day(now);t.textContent=d<1?'本日締切':'あと'+d+'日';if(d<3)t.className='lt-st soon'}});
+var R={open:0,upcoming:1,closed:2},cmp=function(x,y){if(x._p!==y._p)return R[x._p]-R[y._p];if(x._p==='open')return (x._e||9e15)-(y._e||9e15);return x._p==='upcoming'?x._s-y._s:y._e-x._e};
+var sorted=cards.slice().sort(cmp),list=$('open')&&$('closed');
+if(sorted.some(function(a,i){return a!==cards[i]})||list)sorted.forEach(function(a){var g=list?$(a._p).querySelector('.lt-grid'):a.parentNode;g.appendChild(a)});
+function draw(){['open','upcoming','closed'].forEach(function(id){var sc=$(id);if(!sc)return;var n=0;
+q(sc,'.lt').forEach(function(a){var v=!cur||a.getAttribute('data-g')===cur;a.style.display=v?'':'none';if(v)n++});
+sc.querySelector('h2 small').textContent=n+'件';var m=sc.querySelector('.lt-empty');
+if(m){m.hidden=n>0;m.textContent=cur?curN+(id==='open'?'の受付中の抽選はありません。':'のこれから始まる抽選はまだありません。'):m.getAttribute('data-m')}
+else sc.hidden=!n})}
+if(list)draw();
+var f=$('ltF');if(f)f.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;cur=b.getAttribute('data-g');curN=b.textContent;q(f,'button').forEach(function(x){x.classList.toggle('on',x===b)});draw()});
+var sum=$('ltSum');if(sum){var op=sorted.filter(function(a){return a._p==='open'}),up=sorted.filter(function(a){return a._p==='upcoming'});
+var bt=+sum.getAttribute('data-b'),pass=function(t){return t>bt&&t<=now};if(cards.some(function(a){return pass(a._s)||pass(a._e)})){var B=function(t){var b=document.createElement('b');b.textContent=t;return b},add=function(){[].forEach.call(arguments,function(x){sum.appendChild(typeof x==='string'?document.createTextNode(x):x)})},sh=function(a){var l=a.querySelector('.lt-shop a');return l?l.textContent:''};
+sum.textContent='';if(op.length)add('現在 ',B(op.length+'件'),' が受付中です。');else add('現在受付中のものはありません。');
+if(sum.getAttribute('data-k')==='p'){if(op.length&&op[0]._e)add('いちばん早い締切は ',B(op[0].querySelector('dd b').textContent),'（'+sh(op[0])+'）です。');if(up.length)add('これから始まる抽選が '+up.length+'件 あります。')}}}
+})();`;
   const NOTE = '<p class="lt-note">※ 各店舗が公開している情報をまとめたものです。応募の条件や期間は変わることがあります。必ず応募ページで最新の内容を確認してください。当店（ローリエ本舗）の抽選ではないものも含みます。</p>';
   const nav = on => `<nav class="lt-nav"><a href="/chusen/"${on === 'list' ? ' class="on"' : ''}>抽選一覧</a><a href="/chusen/calendar/"${on === 'cal' ? ' class="on"' : ''}>締切カレンダー</a></nav>`;
   const css = writeSharedCss(s);
@@ -2109,7 +2119,7 @@ ${sec('closed', '受付が終わった抽選', closed, '')}`, '0.7');
       `${x.product}の抽選販売・予約情報。${o ? `現在${o}件が受付中${shops.length ? '（' + shops.slice(0, 4).join('・') + 'など）' : ''}。` : '現在受付中の抽選はありません。'}締切・応募方法をまとめています。`,
       TOP.concat([[x.product, pUrl(x)]]),
       `<h1>${esc(x.product)}の抽選・予約情報</h1>${nav('')}
-<div class="lt-pd">${thumb(x, 'lt-hero')}<div class="lt-info">${o ? `<b>${esc(x.product)}</b>の抽選は、現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : `<b>${esc(x.product)}</b>の抽選は、現在受付中のものはありません。`}${u ? `これから始まる抽選が ${u}件 あります。` : ''}${x.cat || x.maker ? `<br>${[x.cat, x.maker].filter(Boolean).map(esc).join('／')}` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${typeof x.price === 'number' || /^\d+$/.test(String(x.price)) ? Number(x.price).toLocaleString('ja-JP') + '円' : esc(String(x.price))}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div></div>
+<div class="lt-pd">${thumb(x, 'lt-hero')}<div class="lt-info"><b>${esc(x.product)}</b>の抽選は、<span id="ltSum" data-k="p" data-b="${now}">${o ? `現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : '現在受付中のものはありません。'}${u ? `これから始まる抽選が ${u}件 あります。` : ''}</span>${x.cat || x.maker ? `<br>${[x.cat, x.maker].filter(Boolean).map(esc).join('／')}` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${typeof x.price === 'number' || /^\d+$/.test(String(x.price)) ? Number(x.price).toLocaleString('ja-JP') + '円' : esc(String(x.price))}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div></div>
 <h2>抽選・予約の一覧<small>${list.length}件</small></h2>${grid(order(list), 'p')}
 ${BUY[x.genre] ? `<section class="lt-buy"><h2>当たったら、買取価格をチェック</h2><p>${esc(x.genreName)}のカードの買取価格を、店舗ごとの買取表で見られます。</p><div><a class="h" href="${BUY[x.genre][0]}"><small>本店</small>${BUY[x.genre][2]}買取表</a><a class="n" href="${BUY[x.genre][1]}"><small>2号店</small>${BUY[x.genre][2]}買取表</a></div></section>` : ''}
 ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-links">${others.map(y => `<a href="${pUrl(y)}">${esc(y.product)}</a>`).join('')}</div>` : ''}`, '0.6');
@@ -2122,7 +2132,7 @@ ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-
       `${x.shop}のポケカ・ワンピースなどトレカの抽選販売・予約情報。${o ? `現在${o}件が受付中。` : ''}締切・応募方法をまとめています。`,
       TOP.concat([[x.shop, sUrl(x)]]),
       `<h1>${esc(x.shop)}の抽選・予約情報</h1>${nav('')}
-<div class="lt-info"><b>${esc(x.shop)}</b>のトレカの抽選は、${o ? `現在 <b>${o}件</b> が受付中です。` : '現在受付中のものはありません。'}これまでに掲載した抽選は ${list.length}件 です。</div>
+<div class="lt-info"><b>${esc(x.shop)}</b>のトレカの抽選は、<span id="ltSum" data-k="s" data-b="${now}">${o ? `現在 <b>${o}件</b> が受付中です。` : '現在受付中のものはありません。'}</span>これまでに掲載した抽選は ${list.length}件 です。</div>
 <h2>抽選・予約の一覧<small>${list.length}件</small></h2>${grid(order(list).slice(0, 60), 's')}`, '0.5');
   }
   // 締切カレンダー（今日から45日ぶん。締切と受付開始を日ごとに並べる）
