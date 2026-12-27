@@ -1479,17 +1479,18 @@ function buildRank(s, cssPath, sitemap) {
     const zkT = STOCK ? STOCK.titles.find(x => x.name === t.name) : null;   // この作品の店頭在庫ページ
     const al = titleAliases(t.name);
     const top3 = (chara.length ? chara : priced).slice(0, 3);
-    const title = `【ユニアリ当たりランキング】${t.name}（${upd}更新）ユニオンアリーナ買取価格・相場｜${shop}`;
-    const desc = `${t.name}の当たりカードは？` + (top3.length ? `${chara.length ? 'キャラカードは' : ''}${top3.map((c, i) => `${i + 1}位 ${rName(c)} ${yen(c.price)}`).join('、')}。` : '') +
-      (best && isAP(best.rarity) ? `最高額は${label(best)}の${yen(best.price)}。` : '') +
-      `ユニオンアリーナ${al.length ? `（${al.join('・')}）` : ''}全${all.length}種の買取価格・相場を毎日更新。秋葉原の${shop}。`;
+    const updS = upd.replace(/(\d+)月(\d+)日/, '$1/$2');
+    const title = `【ユニアリ】${t.name} 当たり・高額ランキング｜ローリエ本舗`;
+    const desc = `買取価格 ${updS}更新『ユニオンアリーナ』(ユニアリ)「${t.name}」${al.length ? `（${al.join('・')}）` : ''}の当たり・高額カードの買取価格・相場をまとめて紹介。` +
+      (top3.length ? `${chara.length ? 'キャラカードは' : ''}${top3.map((c, i) => `${i + 1}位 ${rName(c)} ${yen(c.price)}`).join('、')}。` : '') +
+      (best && isAP(best.rarity) ? `最高額は${label(best)}の${yen(best.price)}。` : '') + `全${all.length}種を掲載。`;
     const crumbs = [['TOP', '/'], [page, base], [t.name, tUrl], ['当たりランキング', url]];
     const ld = [crumbsLd(crumbs),
       { '@context': 'https://schema.org', '@type': 'ItemList', name: `${t.name} 当たり・高額カードランキング`,
         itemListElement: (chara.length ? chara : priced).slice(0, 10).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: rName(c), url: ORIGIN + cardUrl(s, c) })) },
       { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
     const body = `<span class="rk-badge">ユニアリ・${esc(s.store)}の買取価格</span>
-<h1>【ユニアリ当たりランキング】${esc(t.name)}</h1>
+<h1>【ユニアリ】${esc(t.name)} 当たり・高額ランキング</h1>
 <p class="rk-meta">買取価格・相場／カードリスト${al.length ? `（${esc(al.join('・'))}）` : ''}</p>
 <p class="rk-meta">${upd}更新・掲載${all.length}種・毎日自動で更新</p>
 <section class="rk-box"><h2>この作品の当たりは？</h2><ul>${pts.map(x => `<li>${x}</li>`).join('')}</ul></section>
