@@ -2102,8 +2102,12 @@ if(sum.getAttribute('data-k')==='p'){if(op.length&&op[0]._e)add('いちばん早
   // 絞り込みボタン：ページに出ている抽選のジャンルをすべて出す（受付中・開始前があるジャンルを先に、受付終了だけのジャンルはそのあと）
   const genres = [...new Set(open.concat(upcoming, closed).map(x => x.genre).filter(Boolean))];
   { const first = ['pokemon', 'unionarena'], rank = g => { const i = first.indexOf(g); return i < 0 ? first.length : i; }; genres.sort((x, y) => rank(x) - rank(y)); }   // ポケカ → ユニアリ → そのほか（そのほかは今までの順）
-  out('/chusen/', `トレカの抽選・予約情報まとめ【${mdj(TODAY)}更新】｜ポケカ・ワンピース・ユニアリ｜ローリエ本舗`,
-    'ポケモンカード・ワンピースカード・ユニオンアリーナなどの抽選販売・予約情報を、締切が近い順にまとめています。', TOP,
+  const dayOf = t => { const j = jst(t); return `${j.getUTCFullYear()}-${j.getUTCMonth()}-${j.getUTCDate()}`; };
+  const endsToday = open.filter(x => x.end && dayOf(x.end) === dayOf(now)).length;
+  const soon = open.filter(x => x.end).slice(0, 2).map(x => `${x.product}（${x.shop}・${fmt(x.end, true)}）`);
+  out('/chusen/', `${open.length ? `【受付中${open.length}件】` : ''}ポケカ・ワンピース・ユニアリ抽選情報まとめ ${mdj(TODAY).replace(/(\d+)月(\d+)日/, '$1/$2')}更新｜ローリエ本舗`,
+    (open.length ? `${endsToday ? `本日締切${endsToday}件。` : ''}${soon.length ? `直近の締切は ${soon.join('、')}。` : ''}` : '') +
+      'ポケモンカード・ワンピースカード・ユニオンアリーナなどの抽選販売・予約情報を、締切が近い順に一覧で確認できます。', TOP,
     `<h1>トレカの抽選・予約情報まとめ</h1>
 <p class="lt-lead">ポケカ・ワンピース・ユニアリなどの抽選販売・予約の情報を、締切が近い順にまとめています（${mdj(TODAY)}更新）。</p>${nav('list')}
 <div class="lt-f" id="ltF"><button data-g="" class="on">すべて</button>${genres.map(g => `<button data-g="${esc(g)}">${esc(GENRES[g] || g)}</button>`).join('')}</div>
@@ -2120,8 +2124,8 @@ ${sec('closed', '受付が終わった抽選', closed, '')}`, '0.7');
     const shops = [...new Set(list.filter(y => phase(y) !== 'closed').map(y => y.shop))];
     const next = list.filter(y => phase(y) === 'open' && y.end).sort(byEnd)[0];
     const others = [...P.values()].map(l => l[0]).filter(y => y.pKey !== k && y.genre === x.genre).slice(0, 12);
-    out(pUrl(x), `${x.product} 抽選・予約情報まとめ【${mdj(TODAY)}更新】｜受付中${o}件｜ローリエ本舗`,
-      `${x.product}の抽選販売・予約情報。${o ? `現在${o}件が受付中${shops.length ? '（' + shops.slice(0, 4).join('・') + 'など）' : ''}。` : '現在受付中の抽選はありません。'}締切・応募方法をまとめています。`,
+    out(pUrl(x), `${x.product} 抽選・予約まとめ｜${o ? `受付中${o}件${next ? `・最短締切${fmt(next.end).replace(/\(.\)/, '')}` : ''}` : u ? `開始前${u}件` : '受付状況'}｜ローリエ本舗`,
+      `${x.product}の抽選販売・予約情報（${mdj(TODAY).replace(/(\d+)月(\d+)日/, '$1/$2')}更新）。${o ? `受付中は${shops.length ? shops.slice(0, 4).join('・') + (shops.length > 4 ? ' ほか' : '') + 'の' : ''}${o}件。${next ? `いちばん早い締切は${fmt(next.end, true)}（${next.shop}）。` : ''}` : '現在受付中の抽選はありません。'}${u ? `これから始まる抽選${u}件も掲載。` : ''}締切・応募方法をまとめています。`,
       TOP.concat([[x.product, pUrl(x)]]),
       `<h1>${esc(x.product)}の抽選・予約情報</h1>${nav('')}
 <div class="lt-pd">${thumb(x, 'lt-hero')}<div class="lt-info"><b>${esc(x.product)}</b>の抽選は、<span id="ltSum" data-k="p" data-b="${now}">${o ? `現在 <b>${o}件</b> が受付中です${shops.length ? `（${esc(shops.slice(0, 6).join('、'))}${shops.length > 6 ? ' ほか' : ''}）` : ''}。${next ? `いちばん早い締切は <b>${fmt(next.end, true)}</b>（${esc(next.shop)}）です。` : ''}` : '現在受付中のものはありません。'}${u ? `これから始まる抽選が ${u}件 あります。` : ''}</span>${x.cat || x.maker ? `<br>${[x.cat, x.maker].filter(Boolean).map(esc).join('／')}` : ''}${x.release ? `<br>発売日：${esc(String(x.release).slice(0, 10))}` : ''}${x.price ? `　希望小売価格：${typeof x.price === 'number' || /^\d+$/.test(String(x.price)) ? Number(x.price).toLocaleString('ja-JP') + '円' : esc(String(x.price))}` : ''}${x.desc ? `<br>${esc(x.desc)}` : ''}</div></div>
@@ -2133,7 +2137,7 @@ ${others.length ? `<h2>${esc(x.genreName)}のほかの商品</h2><div class="lt-
   for (const [k, list] of S) {
     const x = list[0]; if (!x.shop) continue;
     const o = list.filter(y => phase(y) === 'open').length;
-    out(sUrl(x), `${x.shop}のトレカ抽選・予約情報まとめ【${mdj(TODAY)}更新】｜受付中${o}件｜ローリエ本舗`,
+    out(sUrl(x), `${x.shop}のトレカ抽選・予約まとめ｜${o ? `受付中${o}件` : '受付状況'}（${mdj(TODAY).replace(/(\d+)月(\d+)日/, '$1/$2')}更新）｜ローリエ本舗`,
       `${x.shop}のポケカ・ワンピースなどトレカの抽選販売・予約情報。${o ? `現在${o}件が受付中。` : ''}締切・応募方法をまとめています。`,
       TOP.concat([[x.shop, sUrl(x)]]),
       `<h1>${esc(x.shop)}の抽選・予約情報</h1>${nav('')}
