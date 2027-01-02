@@ -1,3 +1,5 @@
+# 昔のアドレス（laurier-shop2.netlify.app）で開かれたら、本サイトの同じページへ送る（検索の評価を1つにまとめる）
+https://laurier-shop2.netlify.app/*  https://laurier-shop.com/:splat  301!
 # 買取表のタイトル・価格変動ページ（中身は各買取表のページが表示する）
 /akiba2/ua/t/*          /akiba2/ua/index.html      200
 /akiba2/ua/changes      /akiba2/ua/index.html      200
