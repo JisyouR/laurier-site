@@ -1,0 +1,25 @@
+# 毎日1回、サイトを作り直す（Netlifyは main への push で自動ビルドする）
+# 手動で動かすとき：GitHubの Actions →「毎日のサイト更新」→ Run workflow
+name: 毎日のサイト更新
+on:
+  schedule:
+    - cron: '17 4 * * *'   # 日本時間 13:17 ごろ（GitHub側の混雑で数分〜数十分遅れることがあります）
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: daily-rebuild
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 更新の印を付けて push（これでNetlifyのビルドが始まる）
+        run: |
+          TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M JST' > .last-rebuild
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .last-rebuild
+          git commit -m "毎日のサイト更新 $(TZ=Asia/Tokyo date '+%m/%d')"
+          git push
